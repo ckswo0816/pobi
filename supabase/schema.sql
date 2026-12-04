@@ -1,0 +1,615 @@
+-- =====================================================================
+-- POBI 징검다리 노트 - Supabase 데이터베이스 설정
+-- Supabase 대시보드 > SQL Editor > New query 에 전체를 붙여 넣고 Run.
+-- 여러 번 실행해도 안전하도록 만들었어요(이미 있는 건 건너뜀).
+-- =====================================================================
+
+-- 한국 날짜(오늘) 계산용
+create or replace function public.kst_today() returns date
+language sql stable as $$ select (now() at time zone 'Asia/Seoul')::date $$;
+
+-- ---------------------------------------------------------------------
+-- 1. 회원 정보, 관리자 권한
+-- ---------------------------------------------------------------------
+create table if not exists public.profiles (
+  id          uuid primary key references auth.users(id) on delete cascade,
+  nick        text not null unique check (char_length(nick) between 2 and 30),
+  dong        text default '' check (char_length(dong) <= 40),
+  loc_ok      boolean not null default false,          -- 위치 정보 이용 동의
+  space       text not null default '베란다',
+  floor       int check (floor between 1 and 99),
+  sun         text not null default '양지',
+  lvl         text not null default '쉬움',
+  skin        text not null default 'bee' check (skin in ('bee','butterfly')),
+  pos_la      double precision,
+  pos_ln      double precision,
+  pos_public  boolean not null default false,          -- 이웃 지도에 내 화분 위치 공개
+  banned      boolean not null default false,
+  joined      date not null default public.kst_today(),
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.user_roles (
+  user_id uuid references auth.users(id) on delete cascade,
+  role    text not null check (role in ('admin','user')),
+  primary key (user_id, role)
+);
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where user_id = auth.uid() and role = 'admin')
+$$;
+
+create or replace function public.is_active() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and not banned)
+$$;
+
+-- 회원가입하면 프로필 자동 생성 (가입 화면에서 보낸 정보 사용)
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  n text := nullif(trim(m->>'nick'), '');
+begin
+  if n is null then n := '이웃' || floor(random()*9000+1000)::int; end if;
+  -- 닉네임이 겹치면 숫자를 붙임
+  while exists (select 1 from public.profiles where nick = n) loop
+    n := left(n, 26) || floor(random()*900+100)::int;
+  end loop;
+  insert into public.profiles (id, nick, dong, loc_ok, space, floor, sun, skin)
+  values (
+    new.id, n,
+    left(coalesce(m->>'dong', ''), 40),
+    coalesce((m->>'loc_ok')::boolean, false),
+    coalesce(nullif(m->>'space', ''), '베란다'),
+    nullif(m->>'floor', '')::int,
+    coalesce(nullif(m->>'sun', ''), '양지'),
+    case when m->>'skin' = 'butterfly' then 'butterfly' else 'bee' end
+  );
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- 회원은 관리자용 칸(banned)을 스스로 바꿀 수 없음
+create or replace function public.guard_profile() returns trigger
+language plpgsql as $$
+begin
+  if not public.is_admin() then
+    new.banned := old.banned;
+    new.joined := old.joined;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_profile on public.profiles;
+create trigger guard_profile before update on public.profiles
+  for each row execute function public.guard_profile();
+
+-- ---------------------------------------------------------------------
+-- 2. 점수 내역 (점수는 서버에서만 적립)
+-- ---------------------------------------------------------------------
+create table if not exists public.point_ledger (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  d          date not null default public.kst_today(),
+  why        text not null,
+  p          int  not null,
+  key        text not null,                 -- 같은 이유로 두 번 적립되지 않게 하는 열쇠
+  created_at timestamptz not null default now(),
+  unique (user_id, key)
+);
+
+create or replace function public.award(uid uuid, k text, w text, pts int) returns void
+language sql security definer set search_path = public as $$
+  insert into public.point_ledger (user_id, key, why, p) values (uid, k, w, pts)
+  on conflict (user_id, key) do nothing
+$$;
+revoke execute on function public.award(uuid, text, text, int) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- 3. 내 화분, 곤충 방문 기록
+-- ---------------------------------------------------------------------
+create table if not exists public.pots (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  pid        int  not null,                 -- pobi-data.js 식물 id
+  last       date not null default public.kst_today(),  -- 마지막 물 준 날
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.insect_logs (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  d          date not null default public.kst_today(),
+  pn         text not null check (char_length(pn) <= 40),    -- 식물 이름
+  ins        text not null check (char_length(ins) <= 40),   -- 곤충 이름
+  memo       text default '' check (char_length(memo) <= 200),
+  img        text check (img is null or char_length(img) <= 200000),  -- 줄인 사진(약 320px)
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.on_insect_log() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.award(new.user_id, 'firstlog', '첫 곤충 방문 기록', 100);
+  return new;
+end $$;
+drop trigger if exists on_insect_log on public.insect_logs;
+create trigger on_insect_log after insert on public.insect_logs
+  for each row execute function public.on_insect_log();
+
+-- ---------------------------------------------------------------------
+-- 4. 출석, 오늘 할 일
+-- ---------------------------------------------------------------------
+create table if not exists public.attendance (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  d       date not null default public.kst_today(),
+  primary key (user_id, d)
+);
+
+create or replace function public.on_attendance() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n int := 0; x date := new.d;
+begin
+  if new.d <> public.kst_today() then
+    raise exception '오늘 날짜만 출석할 수 있어요';
+  end if;
+  perform public.award(new.user_id, 'att:' || new.d, '출석', 5);
+  while exists (select 1 from public.attendance where user_id = new.user_id and d = x) loop
+    n := n + 1; x := x - 1;
+  end loop;
+  if n in (7, 15, 30) then
+    perform public.award(new.user_id, 'streak:' || new.d, '연속 출석 ' || n || '일째 보너스',
+      case n when 7 then 10 when 15 then 15 else 20 end);
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_attendance on public.attendance;
+create trigger on_attendance after insert on public.attendance
+  for each row execute function public.on_attendance();
+
+create table if not exists public.todo_logs (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  d       date not null default public.kst_today(),
+  kind    text not null check (kind in ('water','watch','leaf')),
+  primary key (user_id, d, kind)
+);
+
+create or replace function public.on_todo() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.d <> public.kst_today() then
+    raise exception '오늘 할 일만 체크할 수 있어요';
+  end if;
+  perform public.award(new.user_id, 'todo:' || new.d || ':' || new.kind,
+    '오늘 할 일: ' || case new.kind when 'water' then '물 주기' when 'watch' then '곤충 관찰' else '잎 상태 확인' end, 10);
+  return new;
+end $$;
+drop trigger if exists on_todo on public.todo_logs;
+create trigger on_todo after insert on public.todo_logs
+  for each row execute function public.on_todo();
+
+-- ---------------------------------------------------------------------
+-- 5. 리워드샵, 구독
+-- ---------------------------------------------------------------------
+create table if not exists public.shop_items (
+  id     text primary key,
+  n      text not null,
+  cost   int  not null check (cost > 0),
+  stock  int,                                   -- 비워 두면 재고 제한 없음
+  active boolean not null default true
+);
+insert into public.shop_items (id, n, cost) values
+  ('wrap','밀랍랩 3종 세트',800), ('coffee','커피 쿠폰',1500), ('eco','친환경 수세미',600),
+  ('nutri','식물 영양제',1000), ('can','미니 물뿌리개',2000)
+on conflict (id) do nothing;
+
+create table if not exists public.orders (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  item_id    text not null references public.shop_items(id),
+  item_name  text not null,
+  cost       int  not null,
+  d          date not null default public.kst_today(),
+  status     text not null default '접수' check (status in ('접수','발송','완료','취소')),
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.balance(uid uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select (coalesce((select sum(p) from public.point_ledger where user_id = uid), 0)
+        - coalesce((select sum(cost) from public.orders where user_id = uid and status <> '취소'), 0))::int
+$$;
+
+create or replace function public.buy(item text) returns int
+language plpgsql security definer set search_path = public as $$
+declare it public.shop_items; uid uuid := auth.uid();
+begin
+  if uid is null or not public.is_active() then raise exception '회원만 교환할 수 있어요'; end if;
+  perform pg_advisory_xact_lock(hashtext(uid::text));     -- 동시에 두 번 눌러도 한 번만
+  select * into it from public.shop_items where id = item and active;
+  if not found then raise exception '없는 상품이에요'; end if;
+  if it.stock is not null and it.stock <= 0 then raise exception '재고가 없어요'; end if;
+  if public.balance(uid) < it.cost then raise exception '점수가 부족해요'; end if;
+  insert into public.orders (user_id, item_id, item_name, cost) values (uid, it.id, it.n, it.cost);
+  if it.stock is not null then update public.shop_items set stock = stock - 1 where id = it.id; end if;
+  return public.balance(uid);
+end $$;
+
+create table if not exists public.subscriptions (
+  user_id    uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  start      date not null default public.kst_today(),
+  first      date not null,
+  cyc        int  not null check (cyc in (1,2,3)),
+  nut        boolean not null default false,
+  can        boolean not null default false,
+  price      int  not null,
+  addr       text not null check (char_length(addr) <= 200),
+  memo       text default '' check (char_length(memo) <= 100),
+  name       text not null check (char_length(name) <= 30),
+  phone      text not null check (char_length(phone) <= 20),   -- 가운데를 가린 번호만 저장
+  paid_m     int  not null default 0,
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.on_subscribe() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.award(new.user_id, 'kit', '화분 키트 첫 구독', 1000);
+  return new;
+end $$;
+drop trigger if exists on_subscribe on public.subscriptions;
+create trigger on_subscribe after insert on public.subscriptions
+  for each row execute function public.on_subscribe();
+
+-- 구독 시작 후 지난 달마다 300점 (접속할 때 밀린 달까지 계산)
+create or replace function public.sub_tick() returns void
+language plpgsql security definer set search_path = public as $$
+declare s public.subscriptions; n int; i int;
+begin
+  select * into s from public.subscriptions where user_id = auth.uid() and active;
+  if not found then return; end if;
+  n := (extract(year from age(public.kst_today(), s.start)) * 12 + extract(month from age(public.kst_today(), s.start)))::int;
+  for i in 1..n loop
+    perform public.award(s.user_id, 'sub:' || s.start || ':' || i, '구독 ' || i || '개월째', 300);
+  end loop;
+  update public.subscriptions set paid_m = greatest(paid_m, n) where user_id = s.user_id;
+end $$;
+
+-- 회원은 구독의 금액, 시작일 등을 임의로 고칠 수 없음 (해지만 가능)
+create or replace function public.guard_sub() returns trigger
+language plpgsql as $$
+begin
+  if not public.is_admin() then
+    if tg_op = 'INSERT' then
+      new.start := public.kst_today(); new.paid_m := 0; new.active := true;
+      new.price := 15900 + case when new.nut then 2000 else 0 end + case when new.can then 1500 else 0 end;
+    else
+      new.start := old.start; new.paid_m := old.paid_m; new.price := old.price;
+      new.cyc := old.cyc; new.nut := old.nut; new.can := old.can; new.first := old.first;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_sub on public.subscriptions;
+create trigger guard_sub before insert or update on public.subscriptions
+  for each row execute function public.guard_sub();
+
+-- ---------------------------------------------------------------------
+-- 6. 커뮤니티: 글, 댓글(답글 포함), 좋아요, 신고
+-- ---------------------------------------------------------------------
+create table if not exists public.posts (
+  id         bigint generated always as identity primary key,
+  user_id    uuid default auth.uid() references auth.users(id) on delete set null,
+  nick       text not null default '',
+  topic      text not null check (char_length(topic) <= 20),
+  text       text not null check (char_length(text) between 1 and 500),
+  img        text check (img is null or char_length(img) <= 200000),
+  views      int  not null default 0,
+  is_example boolean not null default false,
+  hidden     boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.comments (
+  id         bigint generated always as identity primary key,
+  post_id    bigint not null references public.posts(id) on delete cascade,
+  parent_id  bigint references public.comments(id) on delete cascade,   -- 답글이면 원 댓글
+  user_id    uuid default auth.uid() references auth.users(id) on delete set null,
+  nick       text not null default '',
+  text       text not null check (char_length(text) between 1 and 200),
+  hidden     boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.post_likes (
+  post_id bigint references public.posts(id) on delete cascade,
+  user_id uuid default auth.uid() references auth.users(id) on delete cascade,
+  primary key (post_id, user_id)
+);
+
+create table if not exists public.reports (
+  id          bigint generated always as identity primary key,
+  reporter    uuid default auth.uid() references auth.users(id) on delete set null,
+  target_type text not null check (target_type in ('post','comment')),
+  target_id   bigint not null,
+  reason      text default '' check (char_length(reason) <= 200),
+  status      text not null default '대기' check (status in ('대기','처리 완료','문제 없음')),
+  created_at  timestamptz not null default now()
+);
+
+-- 작성자 닉네임은 서버가 프로필에서 채움(남의 이름으로 못 쓰게)
+create or replace function public.stamp_author() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    new.user_id := auth.uid();
+    new.hidden := false;
+    if tg_table_name = 'posts' then new.views := 0; new.is_example := false; end if;
+  end if;
+  if new.user_id is not null then
+    select nick into new.nick from public.profiles where id = new.user_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists stamp_post on public.posts;
+create trigger stamp_post before insert on public.posts
+  for each row execute function public.stamp_author();
+drop trigger if exists stamp_comment on public.comments;
+create trigger stamp_comment before insert on public.comments
+  for each row execute function public.stamp_author();
+
+-- 회원이 글을 고칠 때는 본문, 주제, 사진만
+create or replace function public.guard_post_update() returns trigger
+language plpgsql as $$
+begin
+  if not public.is_admin() and coalesce(current_setting('pobi.bypass', true), '') <> 'on' then
+    -- 탈퇴로 작성자가 지워질 때(NULL)는 허용
+    if new.user_id is not null then new.user_id := old.user_id; end if;
+    new.nick := case when new.user_id is null then new.nick else old.nick end; new.views := old.views;
+    new.hidden := old.hidden; new.is_example := old.is_example; new.created_at := old.created_at;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_post_update on public.posts;
+create trigger guard_post_update before update on public.posts
+  for each row execute function public.guard_post_update();
+
+create or replace function public.guard_comment_update() returns trigger
+language plpgsql as $$
+begin
+  if not public.is_admin() and coalesce(current_setting('pobi.bypass', true), '') <> 'on' then
+    if new.user_id is not null then new.user_id := old.user_id; end if;
+    new.nick := case when new.user_id is null then new.nick else old.nick end; new.post_id := old.post_id;
+    new.parent_id := old.parent_id; new.hidden := old.hidden; new.created_at := old.created_at;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_comment_update on public.comments;
+create trigger guard_comment_update before update on public.comments
+  for each row execute function public.guard_comment_update();
+
+create or replace function public.on_post() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.user_id is not null and not new.is_example then
+    perform public.award(new.user_id, 'firstpost', '첫 게시글', 100);
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_post on public.posts;
+create trigger on_post after insert on public.posts
+  for each row execute function public.on_post();
+
+create or replace function public.on_comment() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.user_id is null then return new; end if;
+  if not exists (select 1 from public.point_ledger where user_id = new.user_id and key = 'firstcmt') then
+    perform public.award(new.user_id, 'firstcmt', '첫 댓글 작성', 100);
+  else
+    perform public.award(new.user_id, 'cmt:' || new.id, '댓글 작성', 5);
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_comment on public.comments;
+create trigger on_comment after insert on public.comments
+  for each row execute function public.on_comment();
+
+-- 조회수 +1 (누구나)
+create or replace function public.view_post(pid bigint) returns void
+language sql security definer set search_path = public as $$
+  update public.posts set views = views + 1 where id = pid and not hidden
+$$;
+
+-- 좋아요 수를 포함한 글 목록 (숨김 글 제외, 관리자는 전부)
+create or replace view public.post_feed with (security_invoker = true) as
+  select p.id, p.user_id, p.nick, p.topic, p.text, p.img, p.views, p.is_example, p.hidden, p.created_at,
+         (select count(*) from public.post_likes l where l.post_id = p.id)::int as likes
+  from public.posts p;
+
+-- ---------------------------------------------------------------------
+-- 7. 이웃 지도: 공개한 화분 위치 (약 100m 단위로 흐리게, 닉네임 없음)
+-- ---------------------------------------------------------------------
+create or replace function public.public_pots() returns table (la double precision, ln double precision, pids int[])
+language sql stable security definer set search_path = public as $$
+  select round(pr.pos_la::numeric, 3)::double precision, round(pr.pos_ln::numeric, 3)::double precision,
+         array_agg(distinct po.pid)
+  from public.profiles pr join public.pots po on po.user_id = pr.id
+  where pr.pos_public and not pr.banned and pr.pos_la is not null
+    and (auth.uid() is null or pr.id <> auth.uid())
+  group by pr.id, pr.pos_la, pr.pos_ln
+$$;
+
+-- ---------------------------------------------------------------------
+-- 8. 회원 탈퇴 (본인 데이터 모두 삭제, 글과 댓글은 '탈퇴한 회원'으로 남음)
+-- ---------------------------------------------------------------------
+create or replace function public.delete_me() returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception '로그인이 필요해요'; end if;
+  perform set_config('pobi.bypass', 'on', true);
+  update public.posts set nick = '탈퇴한 회원' where user_id = auth.uid();
+  update public.comments set nick = '탈퇴한 회원' where user_id = auth.uid();
+  delete from auth.users where id = auth.uid();
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 9. 관리자 전용 함수
+-- ---------------------------------------------------------------------
+create or replace function public.admin_users()
+returns table (id uuid, email text, nick text, dong text, joined date, banned boolean,
+               is_admin boolean, earned int, bal int, posts int, comments int, last_seen timestamptz)
+language plpgsql stable security definer set search_path = public, auth as $$
+begin
+  if not public.is_admin() then raise exception '관리자만 볼 수 있어요'; end if;
+  return query
+  select pr.id, u.email::text, pr.nick, pr.dong, pr.joined, pr.banned,
+         exists (select 1 from public.user_roles r where r.user_id = pr.id and r.role = 'admin'),
+         coalesce((select sum(p) from public.point_ledger l where l.user_id = pr.id), 0)::int,
+         public.balance(pr.id),
+         (select count(*) from public.posts p where p.user_id = pr.id)::int,
+         (select count(*) from public.comments c where c.user_id = pr.id)::int,
+         u.last_sign_in_at
+  from public.profiles pr join auth.users u on u.id = pr.id
+  order by pr.created_at desc;
+end $$;
+
+create or replace function public.admin_adjust(uid uuid, pts int, reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception '관리자만 할 수 있어요'; end if;
+  if coalesce(trim(reason), '') = '' then raise exception '사유를 입력해 주세요'; end if;
+  insert into public.point_ledger (user_id, key, why, p)
+  values (uid, 'admin:' || gen_random_uuid(), '관리자 조정: ' || reason, pts);
+end $$;
+
+create or replace function public.admin_stats() returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+begin
+  if not public.is_admin() then raise exception '관리자만 볼 수 있어요'; end if;
+  return jsonb_build_object(
+    'users',        (select count(*) from public.profiles),
+    'users_today',  (select count(*) from public.profiles where joined = public.kst_today()),
+    'att_today',    (select count(*) from public.attendance where d = public.kst_today()),
+    'posts_week',   (select count(*) from public.posts where created_at > now() - interval '7 days' and not is_example),
+    'comments_week',(select count(*) from public.comments where created_at > now() - interval '7 days'),
+    'reports_open', (select count(*) from public.reports where status = '대기'),
+    'logs_total',   (select count(*) from public.insect_logs),
+    'pots_public',  (select count(*) from public.profiles where pos_public and pos_la is not null)
+  );
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 10. 보안 규칙 (RLS)
+-- ---------------------------------------------------------------------
+alter table public.profiles      enable row level security;
+alter table public.user_roles    enable row level security;
+alter table public.point_ledger  enable row level security;
+alter table public.pots          enable row level security;
+alter table public.insect_logs   enable row level security;
+alter table public.attendance    enable row level security;
+alter table public.todo_logs     enable row level security;
+alter table public.shop_items    enable row level security;
+alter table public.orders        enable row level security;
+alter table public.subscriptions enable row level security;
+alter table public.posts         enable row level security;
+alter table public.comments      enable row level security;
+alter table public.post_likes    enable row level security;
+alter table public.reports       enable row level security;
+
+do $$
+declare r record;
+begin
+  -- 다시 실행할 때 기존 규칙을 지우고 새로 만듦
+  for r in select policyname, tablename from pg_policies where schemaname = 'public' loop
+    execute format('drop policy %I on public.%I', r.policyname, r.tablename);
+  end loop;
+end $$;
+
+-- 회원 정보: 본인과 관리자만
+create policy "본인 프로필 보기"   on public.profiles for select using (id = auth.uid() or public.is_admin());
+create policy "본인 프로필 수정"   on public.profiles for update using (id = auth.uid() or public.is_admin());
+
+-- 역할: 본인 것 보기, 관리자만 변경
+create policy "역할 보기"   on public.user_roles for select using (user_id = auth.uid() or public.is_admin());
+create policy "역할 관리"   on public.user_roles for all using (public.is_admin()) with check (public.is_admin());
+
+-- 점수 내역: 보기만 (적립은 서버 함수만)
+create policy "점수 보기"   on public.point_ledger for select using (user_id = auth.uid() or public.is_admin());
+
+-- 화분, 기록, 출석, 할 일: 본인 것만, 관리자는 보기와 삭제
+do $$
+declare t text;
+begin
+  foreach t in array array['pots','insect_logs','attendance','todo_logs'] loop
+    execute format('create policy "본인 보기" on public.%I for select using (user_id = auth.uid() or public.is_admin())', t);
+    execute format('create policy "본인 추가" on public.%I for insert with check (user_id = auth.uid() and public.is_active())', t);
+    execute format('create policy "본인 수정" on public.%I for update using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
+    execute format('create policy "본인 삭제" on public.%I for delete using (user_id = auth.uid() or public.is_admin())', t);
+  end loop;
+end $$;
+
+-- 상품: 누구나 보기, 관리자만 관리
+create policy "상품 보기"   on public.shop_items for select using (true);
+create policy "상품 관리"   on public.shop_items for all using (public.is_admin()) with check (public.is_admin());
+
+-- 교환 내역: 본인 보기 (교환은 buy() 함수로만), 관리자는 상태 변경
+create policy "교환 보기"   on public.orders for select using (user_id = auth.uid() or public.is_admin());
+create policy "교환 관리"   on public.orders for update using (public.is_admin());
+
+-- 구독: 본인과 관리자
+create policy "구독 보기"   on public.subscriptions for select using (user_id = auth.uid() or public.is_admin());
+create policy "구독 신청"   on public.subscriptions for insert with check (user_id = auth.uid() and public.is_active());
+create policy "구독 변경"   on public.subscriptions for update using (user_id = auth.uid() or public.is_admin());
+
+-- 글: 숨기지 않은 글은 누구나(비회원 포함) 보기, 회원만 쓰기, 본인만 수정·삭제
+create policy "글 보기"     on public.posts for select using (not hidden or user_id = auth.uid() or public.is_admin());
+create policy "글 쓰기"     on public.posts for insert with check (auth.uid() is not null and public.is_active());
+create policy "글 수정"     on public.posts for update using (user_id = auth.uid() or public.is_admin());
+create policy "글 삭제"     on public.posts for delete using (user_id = auth.uid() or public.is_admin());
+
+create policy "댓글 보기"   on public.comments for select using (not hidden or user_id = auth.uid() or public.is_admin());
+create policy "댓글 쓰기"   on public.comments for insert with check (auth.uid() is not null and public.is_active());
+create policy "댓글 수정"   on public.comments for update using (user_id = auth.uid() or public.is_admin());
+create policy "댓글 삭제"   on public.comments for delete using (user_id = auth.uid() or public.is_admin());
+
+create policy "좋아요 보기" on public.post_likes for select using (true);
+create policy "좋아요 누르기" on public.post_likes for insert with check (user_id = auth.uid() and public.is_active());
+create policy "좋아요 취소" on public.post_likes for delete using (user_id = auth.uid());
+
+create policy "신고하기"     on public.reports for insert with check (auth.uid() is not null);
+create policy "신고 보기"    on public.reports for select using (reporter = auth.uid() or public.is_admin());
+create policy "신고 처리"    on public.reports for update using (public.is_admin());
+
+-- 함수 실행 권한
+grant execute on function public.buy(text), public.sub_tick(), public.delete_me(),
+  public.admin_users(), public.admin_adjust(uuid,int,text), public.admin_stats() to authenticated;
+grant execute on function public.view_post(bigint), public.public_pots(), public.is_admin(),
+  public.balance(uuid), public.kst_today() to anon, authenticated;
+grant select on public.post_feed to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- 11. 처음 보이는 예시 글 (한 번만 들어감, 관리자 페이지에서 지울 수 있음)
+-- ---------------------------------------------------------------------
+do $$
+declare a bigint; b bigint;
+begin
+  if not exists (select 1 from public.posts where is_example) then
+    alter table public.posts disable trigger stamp_post;
+    alter table public.comments disable trigger stamp_comment;
+    insert into public.posts (nick, topic, text, views, is_example) values ('벌맘(예시)', '곤충 방문 기록', '구절초에 호박벌이 오래 머물러요.', 42, true) returning id into a;
+    insert into public.comments (post_id, nick, text) values (a, '옥상지기(예시)', '저도 봤어요!');
+    insert into public.posts (nick, topic, text, views, is_example) values ('옥상지기(예시)', '관리 일지', '배초향은 물을 너무 자주 주면 시들어요.', 31, true);
+    insert into public.posts (nick, topic, text, views, is_example) values ('새싹(예시)', '질문', '음지 베란다에서 잘 크는 식물 있나요?', 18, true) returning id into b;
+    insert into public.comments (post_id, nick, text) values (b, '벌맘(예시)', '앵초를 추천해요');
+    alter table public.posts enable trigger stamp_post;
+    alter table public.comments enable trigger stamp_comment;
+  end if;
+end $$;
+
+-- 끝! 관리자 지정은 admin.sql 안내를 따라 주세요.
