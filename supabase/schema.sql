@@ -135,6 +135,23 @@ language sql security definer set search_path = public as $$
 $$;
 revoke execute on function public.award(uuid, text, text, int) from public, anon, authenticated;
 
+-- 체험하기: 구독 중인 회원만 50,000점을 한 번 받음
+create or replace function public.trial_points() returns int
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid(); n int;
+begin
+  if uid is null or not public.is_active() then raise exception '회원만 체험할 수 있어요'; end if;
+  if not exists (select 1 from public.subscriptions where user_id = uid and active) then
+    raise exception '구독 회원만 체험할 수 있어요. 구독하고 와 주세요!';
+  end if;
+  insert into public.point_ledger (user_id, key, why, p) values (uid, 'trial', '체험하기 포인트', 50000)
+  on conflict (user_id, key) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.trial_points() from public, anon;
+grant execute on function public.trial_points() to authenticated;
+
 -- 실물 혜택(쿠폰, 입장권, 굿즈 등) 지급 목록. 운영자가 관리자 페이지에서 발송 상태를 바꿔요
 create table if not exists public.perks (
   id         bigint generated always as identity primary key,
@@ -308,7 +325,7 @@ $$;
 
 -- 식물별 물 주기 간격(일). 사이트 pobi-data.js의 식물 목록과 같게
 create table if not exists public.plant_water (pid int primary key, w int not null);
-insert into public.plant_water (pid, w) values (1,4), (2,3), (4,4), (5,3), (7,5), (8,4)
+insert into public.plant_water (pid, w) values (1,4), (9,4), (10,5), (11,5), (12,5), (5,3), (4,4), (13,5), (14,5), (15,5), (7,5), (16,4), (17,5), (18,2), (19,2), (20,3), (21,3), (22,2), (23,2), (2,3), (8,4), (24,5), (25,3)
 on conflict (pid) do update set w = excluded.w;
 alter table public.plant_water enable row level security;
 drop policy if exists "물주기 간격 보기" on public.plant_water;
@@ -425,6 +442,10 @@ end $$;
 drop trigger if exists on_subscribe on public.subscriptions;
 create trigger on_subscribe after insert on public.subscriptions
   for each row execute function public.on_subscribe();
+-- 다시 구독할 때도 기본 화분 키트 지급 (첫 구독 1000점은 한 번만)
+drop trigger if exists on_resubscribe on public.subscriptions;
+create trigger on_resubscribe after update on public.subscriptions
+  for each row when (not old.active and new.active) execute function public.on_subscribe();
 
 -- 구독 시작 후 지난 달마다 100점 + 기간 보너스 (접속할 때 밀린 달까지 계산)
 create or replace function public.sub_tick() returns void
@@ -463,6 +484,11 @@ begin
       new.start := public.kst_today(); new.paid_m := 0; new.active := true;
       -- 기간별 가격 + 옵션(배송마다): 3개월 12,900(1회) / 6개월 24,000(2회) / 1년 43,200(4회), 배송은 3개월마다
       new.cyc := 3;
+      new.price := case new.term when 12 then 43200 when 6 then 24000 else 12900 end
+                 + (case when new.nut then 2000 else 0 end + case when new.can then 1500 else 0 end) * (new.term / 3);
+    elsif not old.active and new.active then
+      -- 해지했다가 다시 구독: 새 구독처럼 오늘부터 시작, 가격 다시 계산
+      new.start := public.kst_today(); new.paid_m := 0; new.cyc := 3;
       new.price := case new.term when 12 then 43200 when 6 then 24000 else 12900 end
                  + (case when new.nut then 2000 else 0 end + case when new.can then 1500 else 0 end) * (new.term / 3);
     else
@@ -613,15 +639,22 @@ create or replace view public.post_feed with (security_invoker = true) as
   from public.posts p;
 
 -- 작성자 등급 뱃지 (닉네임 옆 아이콘): 테마와 등급 번호만 공개 (1=알 ... 5=여왕벌)
-create or replace function public.badges(uids uuid[]) returns table (id uuid, skin text, g int)
+-- 반환 칸이 바뀌어서(구독 단계 st 추가) 지우고 다시 만듦
+drop function if exists public.badges(uuid[]);
+create or replace function public.badges(uids uuid[]) returns table (id uuid, skin text, g int, st int)
 language sql stable security definer set search_path = public as $$
   select pr.id, pr.skin,
-         1 + (s.e >= 2000)::int + (s.e >= 5000)::int + (s.e >= 10000)::int + (s.e >= 25000)::int
+         1 + (s.e >= 2000)::int + (s.e >= 5000)::int + (s.e >= 10000)::int + (s.e >= 25000)::int,
+         -- 구독 단계: 0 처음 3개월, 1 6개월, 2 1년, 3 1년 6개월, 4 2년 이상 (구독 안 하면 null)
+         case when sb.m is null then null else (sb.m >= 6)::int + (sb.m >= 12)::int + (sb.m >= 18)::int + (sb.m >= 24)::int end
   from public.profiles pr
   cross join lateral (select coalesce(sum(l.p), 0) as e from public.point_ledger l where l.user_id = pr.id) s
+  left join lateral (select (extract(year from age(public.kst_today(), x.start)) * 12 + extract(month from age(public.kst_today(), x.start)))::int as m
+                     from public.subscriptions x where x.user_id = pr.id and x.active) sb on true
   where pr.id = any(uids[1:500])
 $$;
-grant execute on function public.badges(uuid[]) to anon, authenticated;
+revoke execute on function public.badges(uuid[]) from public, anon;
+grant execute on function public.badges(uuid[]) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 7. 이웃 지도: 공개한 화분 위치 (약 100m 단위로 흐리게, 닉네임 없음)
@@ -773,18 +806,18 @@ create policy "구독 보기"   on public.subscriptions for select using (user_i
 create policy "구독 신청"   on public.subscriptions for insert with check (user_id = auth.uid() and public.is_active());
 create policy "구독 변경"   on public.subscriptions for update using (user_id = auth.uid() or public.is_admin());
 
--- 글: 숨기지 않은 글은 누구나(비회원 포함) 보기, 회원만 쓰기, 본인만 수정·삭제
-create policy "글 보기"     on public.posts for select using (not hidden or user_id = auth.uid() or public.is_admin());
+-- 글: 숨기지 않은 글은 로그인한 회원만 보기, 회원만 쓰기, 본인만 수정·삭제
+create policy "글 보기"     on public.posts for select using (auth.uid() is not null and (not hidden or user_id = auth.uid() or public.is_admin()));
 create policy "글 쓰기"     on public.posts for insert with check (auth.uid() is not null and public.is_active());
 create policy "글 수정"     on public.posts for update using (user_id = auth.uid() or public.is_admin());
 create policy "글 삭제"     on public.posts for delete using (user_id = auth.uid() or public.is_admin());
 
-create policy "댓글 보기"   on public.comments for select using (not hidden or user_id = auth.uid() or public.is_admin());
+create policy "댓글 보기"   on public.comments for select using (auth.uid() is not null and (not hidden or user_id = auth.uid() or public.is_admin()));
 create policy "댓글 쓰기"   on public.comments for insert with check (auth.uid() is not null and public.is_active());
 create policy "댓글 수정"   on public.comments for update using (user_id = auth.uid() or public.is_admin());
 create policy "댓글 삭제"   on public.comments for delete using (user_id = auth.uid() or public.is_admin());
 
-create policy "좋아요 보기" on public.post_likes for select using (true);
+create policy "좋아요 보기" on public.post_likes for select using (auth.uid() is not null);
 create policy "좋아요 누르기" on public.post_likes for insert with check (user_id = auth.uid() and public.is_active());
 create policy "좋아요 취소" on public.post_likes for delete using (user_id = auth.uid());
 
@@ -797,7 +830,8 @@ grant execute on function public.buy(text), public.sub_tick(), public.delete_me(
   public.admin_users(), public.admin_adjust(uuid,int,text), public.admin_stats() to authenticated;
 grant execute on function public.view_post(bigint), public.public_pots(), public.is_admin(),
   public.balance(uuid), public.kst_today() to anon, authenticated;
-grant select on public.post_feed to anon, authenticated;
+revoke select on public.post_feed from anon;
+grant select on public.post_feed to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 11. 처음 보이는 예시 글 (한 번만 들어감, 관리자 페이지에서 지울 수 있음)
@@ -858,3 +892,6 @@ create policy "본인 일지 보기" on public.plant_logs for select using (user
 create policy "본인 일지 쓰기" on public.plant_logs for insert with check (user_id = auth.uid() and public.is_active() and d <= public.kst_today());
 create policy "본인 일지 수정" on public.plant_logs for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "본인 일지 삭제" on public.plant_logs for delete using (user_id = auth.uid());
+
+-- 새로 만든 함수와 권한을 사이트가 바로 알아보도록 API 캐시 새로고침
+notify pgrst, 'reload schema';
