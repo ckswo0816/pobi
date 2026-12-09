@@ -65,10 +65,10 @@ plants:[
 {n:"배추",f:"잎채소, 꽃대가 올라오면 노란 십자 모양 꽃",o:"재배종",bl:"4~5월",ins:"배추흰나비(애벌레 먹이풀), 양봉꿀벌(확인 필요)",s:"M, Q"},
 {n:"케일",f:"두꺼운 잎채소, 꽃대가 올라오면 노란 꽃",o:"재배종",bl:"4~5월",ins:"배추흰나비(애벌레 먹이풀)",s:"M, Q"},
 {n:"루꼴라",f:"고소하고 톡 쏘는 잎채소, 보라 줄무늬가 있는 연노란 꽃",o:"재배종",bl:"5~6월",ins:"배추흰나비(애벌레 먹이풀, 확인 필요)",s:"Q"},
-{n:"상추",f:"잎채소(국화과), 꽃대가 올라오면 연노란 작은 꽃",o:"재배종",bl:"6~7월",ins:"꼬마꽃벌류(확인 필요)",s:"Q"}],
+{n:"청경채",f:"숟가락 모양 잎채소, 꽃대가 올라오면 노란 십자 모양 꽃",o:"재배종",bl:"4~5월",ins:"배추흰나비(애벌레 먹이풀), 양봉꿀벌(확인 필요)",s:"M, Q"}],
 // 나비: n=이름, host=기주식물, nectar=흡밀식물, s=출처
 butterflies:[
-{n:"배추흰나비",f:"흰 날개에 검은 점",host:"배추, 케일, 냉이, 꽃다지, 루꼴라(모두 십자화과)",nectar:"개망초, 서양벌노랑이, 붉은토끼풀, 찔레꽃, 싸리",s:"A, J"},
+{n:"배추흰나비",f:"흰 날개에 검은 점",host:"배추, 청경채, 케일, 냉이, 꽃다지, 루꼴라(모두 십자화과)",nectar:"개망초, 서양벌노랑이, 붉은토끼풀, 찔레꽃, 싸리",s:"A, J"},
 {n:"큰줄흰나비",f:"흰 날개, 날개맥을 따라 검은 줄",host:"장대나물류, 황새냉이류 등 야생 십자화과",nectar:"개망초, 붉은토끼풀, 모감주나무, 낭아초",s:"A, M"},
 {n:"노랑나비",f:"노란 날개, 흰 날개형 암컷도 있는 종",host:"토끼풀, 붉은토끼풀, 낭아초, 자운영 등 콩과",nectar:"붉은토끼풀, 개망초, 벌개미취, 서양벌노랑이",s:"A, N"},
 {n:"남방부전나비",f:"날개 편 길이 2~2.5cm의 작은 나비, 연한 파란색 수컷",host:"괭이밥",nectar:"낭아초, 싸리, 꽃향유",s:"A, L"},
@@ -159,9 +159,9 @@ photos:{
 "민들레":["c/c0/Taraxacum_platycarpum_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Dalgial", "CC BY-SA 3.0"],
 "배추":["d/dd/Starr-070730-7855-Brassica_rapa-Napa_cabbage-Foodland_Pukalani-Maui_%2824890474225%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Forest and Kim Starr", "CC BY 3.0 us"],
 "벌노랑이":["2/25/Lotus_corniculatus_infloerscence_-_Keila.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Ivar Leidus", "CC BY-SA 4.0"],
-"상추":["0/03/Lactuca_sativa_flower.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Rasbak", "CC BY-SA 3.0"],
 "원추리":["2/2d/Hemerocallis_fulva_2018_G1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "George Chernilevsky", "Public domain"],
 "질경이":["c/cd/Plantago_asiatica.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Shizhao", "CC BY 3.0"],
 "케일":["4/4b/Kale-Bundle.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Evan-Amos", "CC0"],
 "톱풀":["7/7b/Achillea_alpina_%287833438438%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "NPS / Jacob W. Frank: Denali National Pa", "Public domain"],
-"패랭이꽃":["b/bd/China_pink_flower_%28Dianthus_chinensis%29_in_Jorhat%2C_Assam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Gitartha.bordoloi", "CC BY-SA 4.0"]}};
+"패랭이꽃":["b/bd/China_pink_flower_%28Dianthus_chinensis%29_in_Jorhat%2C_Assam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Gitartha.bordoloi", "CC BY-SA 4.0"],
+"청경채":["7/7f/Brassica_rapa_Pak_Choi_Wei%C3%9F_%28white-stemmed_pak_choi%29_%28SaatPilot%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Steffen Bauer (www.saatpilot.de)", "CC BY 4.0"]}};

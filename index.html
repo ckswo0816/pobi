@@ -1472,7 +1472,7 @@ function subTick(){if(ON()||!S.sub||!S.user)return;const n=monthsSince(S.sub.sta
  save();gradeBonus()}
 const nextDel=()=>{const s=S.sub;let d=s.first;while(d<today()){const x=new Date(d+'T00:00:00');x.setMonth(x.getMonth()+s.cyc);d=iso(x)}return d};
 function stepTo(n){SF.step=n;document.querySelectorAll('[data-step]').forEach(e=>e.hidden=+e.dataset.step!==n);document.querySelectorAll('[data-st]').forEach(e=>e.classList.toggle('on',+e.dataset.st<=n))}
-const SEASON_KIT=[['봄',['제비꽃','패랭이꽃','민들레','벌노랑이','질경이']],['여름',['배초향','벌개미취','톱풀','산국','원추리']],['가을',['구절초','쑥부쟁이','산국','벌개미취','감국'],['배추','상추']],['겨울',['제비꽃','냉이','꽃다지','배초향','패랭이꽃'],['케일','루꼴라']]];
+const SEASON_KIT=[['봄',['제비꽃','패랭이꽃','민들레','벌노랑이','질경이']],['여름',['배초향','벌개미취','톱풀','산국','원추리']],['가을',['구절초','쑥부쟁이','산국','벌개미취','감국'],['배추','청경채']],['겨울',['제비꽃','냉이','꽃다지','배초향','패랭이꽃'],['케일','루꼴라']]];
 const wchip=n=>EP.some(p=>p.n===n)?`<button class='chip go' data-wk='p' data-wn='${esc(n)}' title='백과사전에서 보기'>${esc(n)}</button>`:`<span class='chip'>${esc(n)}</span>`;
 function renderSub(){
  $('#seasonTbl').innerHTML=SEASON_KIT.map(([s,a,h])=>`<div class='srow'><b>${s}</b><div><div class='chips'>${a.map(wchip).join('')}</div>${h?`<span class='host'>기주식물 (애벌레 먹이)</span><div class='chips'>${h.map(wchip).join('')}</div>`:''}</div></div>`).join('');
