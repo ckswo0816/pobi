@@ -63,6 +63,8 @@ const CL={
  // 커뮤니티 글 목록 (비회원도 읽기 가능)
  async pullFeed(){
   if(!SB)return;
+  // 커뮤니티는 회원만: 로그인 전에는 서버에서 글을 받지 않음
+  if(!CL.uid){S.posts=[];return}
   const [ps,cs,lk]=await Promise.all([
    SB.from('post_feed').select('*').order('id',{ascending:false}).limit(200),
    SB.from('comments').select('id,post_id,parent_id,user_id,nick,text,hidden,created_at').order('id').limit(2000),
