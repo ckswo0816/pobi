@@ -1057,7 +1057,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <label>곤충<select id="li"><option>꿀벌</option><option>호박벌</option><option>나비</option><option>나방</option><option>꽃등에</option><option>기타</option></select></label>
 <label style="flex:2">메모<input id="lm" maxlength="200" placeholder="예: 오전 10시, 두 마리"></label><label>사진(선택)<input id='lf' type='file' accept='image/*'></label>
 </div>
-<div class='note' id='dNoPot1' hidden style='margin:8px 0'>화분을 먼저 추가해 주세요. <button class='sm' data-go='find' style='margin-left:6px'>화분 추가하러 가기</button></div>
+<div class='note' id='dNoPot1' hidden style='margin:8px 0'><span>화분을 먼저 추가해 주세요.</span> <button class='sm' data-go='find' style='margin-left:6px'>화분 추가하러 가기</button></div>
 <div class="row"><button id="lb">방문 기록하기</button></div>
 <div id="logs"></div></section>
 <section id='dP' hidden>
@@ -1071,7 +1071,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <label style="margin-top:8px">메모<textarea id="pm" maxlength="300" rows="3" placeholder="예: 첫 꽃봉오리가 맺혔어요. 잎 끝이 조금 말랐어요."></textarea></label>
 <label style="margin-top:8px">사진(선택)<input id="pf" type="file" accept="image/*"></label>
-<div class='note' id='dNoPot2' hidden style='margin:8px 0'>화분을 먼저 추가해 주세요. <button class='sm' data-go='find' style='margin-left:6px'>화분 추가하러 가기</button></div>
+<div class='note' id='dNoPot2' hidden style='margin:8px 0'><span>화분을 먼저 추가해 주세요.</span> <button class='sm' data-go='find' style='margin-left:6px'>화분 추가하러 가기</button></div>
 <div class="row" style="margin-top:8px"><button id="pb">기록 저장</button></div>
 <div id="plogs"></div></section>
 </div>
@@ -1477,18 +1477,23 @@ function renderRec(){
  $("#rec").innerHTML=list.length?`<div class='grid'>`+list.map(p=>{
   const fill=p.m.filter(m=>!cov.has(m)).length,ins=p.ins.map(id=>INS.find(i=>i.id===id));
   const ph=POBI_ENC.photos[p.n];
-  return `<div class='card'>${ph?`<img class='cimg' loading='lazy' src='${phSrc(p.n,ph[0])}' alt='${p.n} 사진' onerror="this.remove()"><small class='cite'>📷 ${esc(ph[1]||'위키미디어 공용')}, ${ph[2]}</small>`:''}<b style='font-size:18px'>${p.n}</b><span><span class='tag'>${p.lvl}</span> <span class='tag'>${p.sun.join(', ')}</span></span>${mbar(p.m)}<span class='sub'>${p.m[0]}~${p.m[p.m.length-1]}월 개화, 물주기 ${p.w}일마다</span>${own.has(p.id)?'':fill?`<span class='sub' style='color:var(--leaf)'>비어 있는 ${fill}개월을 채워요</span>`:''}<div class='chips'>${ins.map(x=>kindOf(x.n)?`<button class='chip go' data-wk='${kindOf(x.n)}' data-wn='${x.n}'>${x.n}</button>`:`<span class='tag'>${x.n}</span>`).join('')}</div>${kindOf(p.n)?`<button class='chip go' data-wk='p' data-wn='${p.n}' style='justify-self:start'>백과사전에서 보기</button>`:''}<button class="sm" data-add="${p.id}" ${own.has(p.id)?'disabled':''}>${own.has(p.id)?'이미 내 화분':'내 화분에 추가'}</button></div>`}).join("")+`</div>`:
+  return `<div class='card'>${ph?`<img class='cimg' loading='lazy' src='${phSrc(p.n,ph[0])}' alt='${p.n} 사진' onerror="this.remove()"><small class='cite'>📷 ${esc(ph[1]||'위키미디어 공용')}, ${ph[2]}</small>`:''}<b style='font-size:18px'>${p.n}</b><span><span class='tag'>${p.lvl}</span> <span class='tag'>${p.sun.join(', ')}</span></span>${mbar(p.m)}<span class='sub'>${p.m[0]}~${p.m[p.m.length-1]}월 개화, 물주기 ${p.w}일마다</span>${own.has(p.id)?'':fill?`<span class='sub' style='color:var(--leaf)'>비어 있는 ${fill}개월을 채워요</span>`:''}<div class='chips'>${ins.map(x=>kindOf(x.n)?`<button class='chip go' data-wk='${kindOf(x.n)}' data-wn='${x.n}'>${x.n}</button>`:`<span class='tag'>${x.n}</span>`).join('')}</div>${kindOf(p.n)?`<button class='chip go' data-wk='p' data-wn='${p.n}' style='justify-self:start'>백과사전에서 보기</button>`:''}<button class="sm${canAddPot()||own.has(p.id)?'':' ghost'}" data-add="${p.id}" ${own.has(p.id)?'disabled':''}>${own.has(p.id)?'이미 내 화분':canAddPot()?'내 화분에 추가':'구독하면 추가할 수 있어요'}</button></div>`}).join("")+`</div>`:
   `<p class="empty">조건에 맞는 식물이 없습니다. 관리 난이도를 ‘상관없음’으로 바꾸거나 햇빛 조건을 바꿔보세요.</p>`;
 }
-function addPot(pid){S.pots.push({id:Date.now(),pid,last:today()});save();render();toast(`${plant(pid).n}을(를) 내 화분에 추가했어요`);
- sync(()=>SB.from('pots').insert({user_id:CL.uid,pid}))}
+// 화분 추가는 화분 키트 구독 회원만. 새 화분은 바로 첫 물을 줄 수 있게 '오늘 물 줄 날'로 시작
+const canAddPot=()=>!!(S.user&&S.sub);
+const firstLast=pid=>{const d=new Date(today()+'T00:00:00');d.setDate(d.getDate()-plant(pid).w);return iso(d)};
+function addPot(pid){if(!canAddPot()){toast(S.user?'화분 키트를 구독하면 내 화분을 추가할 수 있어요':'가입하고 화분 키트를 구독하면 내 화분을 추가할 수 있어요','sub',true);return}
+ S.pots.push({id:Date.now(),pid,last:firstLast(pid)});save();render();toast(`${plant(pid).n}을(를) 내 화분에 추가했어요`);
+ sync(()=>SB.from('pots').insert({user_id:CL.uid,pid,last:firstLast(pid)}))}
 
 function renderPots(){
  $("#pots").innerHTML=S.pots.length?S.pots.map(o=>{
   const p=plant(o.pid),d=dueOf(o);
   const t=d<0?`${-d}일 지남`:d===0?"오늘":`${d}일 후`;
   return `<div class="item"><div><b>${p.n}</b><div class="sub">다음 물주기 <span class="due ${d<=0?"late":""}">${t}</span></div></div><div>${d>0?`<button class="sm wdone" disabled title="${t} 다시 누를 수 있어요">물 줬어요</button>`:`<button class="sm" data-water="${o.id}">물 줬어요</button>`} <button class="sm ghost" data-del="${o.id}" aria-label="${p.n} 삭제">삭제</button></div></div>`}).join(""):
-  `<div class="empty"><p style="margin:0 0 10px">아직 추가한 화분이 없어요.<br>화분을 추가해야 물 주기 알림과 '물 줬어요' 버튼이 생겨요.</p><button data-go="find">🌱 화분 추가하러 가기</button></div>`;
+  (canAddPot()?`<div class="empty"><p style="margin:0 0 10px">아직 추가한 화분이 없어요.<br>화분을 추가해야 물 주기 알림과 '물 줬어요' 버튼이 생겨요.</p><button data-go="find">🌱 화분 추가하러 가기</button></div>`
+  :`<div class="empty"><p style="margin:0 0 10px">내 화분은 화분 키트 구독 회원이 쓸 수 있어요.<br>구독하면 받은 식물을 내 화분에 추가하고 물 주기 알림을 받아요.</p><button data-go="sub">🪴 화분 키트 구독하러 가기</button></div>`);
  $("#lp").innerHTML=S.pots.map(o=>`<option value="${o.id}">${plant(o.pid).n}</option>`).join("")||`<option value="">화분을 먼저 추가하세요</option>`;
 }
 
@@ -1584,7 +1589,8 @@ function renderDiary(){
  document.querySelectorAll('[data-dk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dk===DK));
  $('#dI').hidden=DK!=='i';$('#dP').hidden=DK!=='p';
  $('#pp').innerHTML=S.pots.map(o=>`<option value="${o.id}">${plant(o.pid).n}</option>`).join('')||`<option value="">화분을 먼저 추가하세요</option>`;
- const noPot=!S.pots.length,fl=$('#pk').value==='flower';$('#dNoPot1').hidden=!noPot;$('#lb').disabled=noPot;$('#dNoPot2').hidden=!noPot||fl;$('#pb').disabled=noPot&&!fl;$('#ppL').hidden=fl;$('#pflL').hidden=!fl;
+ const noPot=!S.pots.length,fl=$('#pk').value==='flower';
+ ['#dNoPot1','#dNoPot2'].forEach(i=>{$(i+' span').textContent=canAddPot()?'화분을 먼저 추가해 주세요.':'화분 키트를 구독하면 화분을 추가하고 기록할 수 있어요.';const bt=$(i+' button');bt.dataset.go=canAddPot()?'find':'sub';bt.textContent=canAddPot()?'화분 추가하러 가기':'구독하러 가기'});$('#dNoPot1').hidden=!noPot;$('#lb').disabled=noPot;$('#dNoPot2').hidden=!noPot||fl;$('#pb').disabled=noPot&&!fl;$('#ppL').hidden=fl;$('#pflL').hidden=!fl;
  // 오늘의 퀘스트 기록 종류 표시
  const tq=todayQ().filter(x=>x.pk).map(x=>x.k);document.querySelectorAll('#pk option').forEach(o=>o.textContent=PKIND[o.value]+(tq.includes(o.value)?' ⭐ 오늘 할 일':''));
  if(!$('#pd').value)$('#pd').value=today();$('#pd').max=today();

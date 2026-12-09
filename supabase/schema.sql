@@ -728,7 +728,7 @@ create policy "점수 보기"   on public.point_ledger for select using (user_id
 do $$
 declare t text;
 begin
-  foreach t in array array['pots','insect_logs','attendance'] loop
+  foreach t in array array['insect_logs','attendance'] loop
     execute format('create policy "본인 보기" on public.%I for select using (user_id = auth.uid() or public.is_admin())', t);
     execute format('create policy "본인 추가" on public.%I for insert with check (user_id = auth.uid() and public.is_active())', t);
     execute format('create policy "본인 수정" on public.%I for update using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
@@ -739,6 +739,13 @@ end $$;
 -- 실물 혜택: 본인 보기, 관리자는 상태 변경
 create policy "혜택 보기" on public.perks for select using (user_id = auth.uid() or public.is_admin());
 create policy "혜택 관리" on public.perks for update using (public.is_admin());
+
+-- 내 화분: 추가는 화분 키트 구독 중인 회원만
+create policy "화분 보기" on public.pots for select using (user_id = auth.uid() or public.is_admin());
+create policy "화분 추가" on public.pots for insert with check (user_id = auth.uid() and public.is_active()
+  and exists (select 1 from public.subscriptions s where s.user_id = auth.uid() and s.active));
+create policy "화분 수정" on public.pots for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "화분 삭제" on public.pots for delete using (user_id = auth.uid() or public.is_admin());
 
 -- 오늘 할 일: 보기만 (체크는 서버가 행동을 보고 자동으로)
 create policy "할 일 보기" on public.todo_logs for select using (user_id = auth.uid() or public.is_admin());
