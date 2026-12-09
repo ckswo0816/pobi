@@ -71,6 +71,7 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
 .opt em{text-align:right}
 .perks .item{align-items:flex-start}
+.trial{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:6px 0 12px;border-radius:12px;background:var(--bg);border:1px dashed var(--leaf)}.trial>div{display:flex;flex-direction:column;gap:2px}.trial button{flex:none}
 .mysub{display:flex;align-items:center;gap:10px;margin-bottom:8px}.mysubic{width:44px;height:44px}
 .lockwrap{position:relative}.lockwrap.locked .lockbody{filter:blur(6px);pointer-events:none;user-select:none;max-height:900px;overflow:hidden}
 .lockcover{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-start;justify-content:center;padding-top:120px}.lockcover[hidden]{display:none}
@@ -1123,6 +1124,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <section>
 <h2>리워드샵</h2>
 <p class='sub'>쓸 수 있는 점수 <b id='bal' style='color:var(--ink)'>0</b>점, 점수가 충분한 상품만 교환할 수 있어요.</p>
+<div class='trial'><div><b>🎁 리워드 체험하기</b><span class='sub'>구독 회원은 리워드샵을 미리 써 볼 수 있도록 50,000점을 한 번 받을 수 있어요.</span></div><button class='sm' id='trialGo'>체험하기</button></div>
 <div class='grid' id='shopList'></div>
 <p class='leg'>상품과 필요 점수는 예시(가정)입니다. 교환해도 회원 등급(누적 점수)은 내려가지 않아요.</p>
 </section>
@@ -1501,7 +1503,8 @@ function renderAtt(){const d=today(),[y,m]=d.split('-').map(Number),first=new Da
   Array.from({length:days},(_,i)=>{const s=`${d.slice(0,8)}${String(i+1).padStart(2,'0')}`,on=S.att.includes(s);return `<span class='d${on?' on':''}${s===d?' t':''}${s>d?' fut':''}' aria-label='${i+1}일${on?' 출석':''}'>${on?mk:i+1}</span>`}).join('');}
 
 /* ===== 리워드샵 ===== */
-function renderShop(){const b=balance();$('#bal').textContent=b.toLocaleString();
+const TRIAL='체험하기 포인트',trialGot=()=>S.pts.some(x=>x.why===TRIAL);
+function renderShop(){const b=balance();$('#bal').textContent=b.toLocaleString();{const g=!!S.user&&trialGot();$('#trialGo').disabled=g;$('#trialGo').textContent=g?'받았어요':'체험하기'}
  $('#shopList').innerHTML=POBI_SHOP.map(x=>{const ok=S.user&&b>=x.cost;return `<div class='card'><span class='ic' aria-hidden='true'>${img({wrap:'ic_wrap',coffee:'ic_coffee',eco:'ic_sponge',nutri:'ic_nutri',can:'ic_can'}[x.id]||'ic_gift')}</span><b>${x.n}</b><span class='sub'>${x.d}</span><span><b>${x.cost.toLocaleString()}</b>점</span><button class='sm' data-buy='${x.id}' ${ok?'':'disabled'}>${!S.user?'회원 전용':ok?'교환하기':`${(x.cost-b).toLocaleString()}점 부족`}</button></div>`}).join('');
  $('#ordersS').hidden=!S.spent.length;
  $('#orders').innerHTML=S.spent.slice().reverse().map(o=>`<div class='item'><span>${esc(o.item)}</span><span class='sub'>${o.date}, -${o.cost.toLocaleString()}점</span></div>`).join('');}
@@ -1949,6 +1952,14 @@ function ask(title,body,okText){return new Promise(res=>{$('#askT').textContent=
 function buyItem(t,x){
  if(ON()){t.disabled=true;SB.rpc('buy',{item:x.id}).then(async r=>{toast(r.error?CL.msg(r.error):`${x.n} 교환 완료, -${x.cost.toLocaleString()}점`);await CL.pullMine();render()});return}
  if(balance()>=x.cost){S.spent.push({date:today(),item:x.n,cost:x.cost});save();render();toast(`${x.n} 교환 완료, -${x.cost.toLocaleString()}점`)}}
+// 체험하기: 구독 회원만 50,000점 한 번
+$('#trialGo').onclick=async()=>{
+ if(!S.user){if(await ask('회원만 체험할 수 있어요','회원가입하고 구독하면 50,000점을 받아 리워드샵을 체험해 볼 수 있어요.','회원가입하러 가기'))go('signup');return}
+ if(!S.sub){if(await ask('구독 회원만 체험할 수 있어요','식물 구독을 하고 오면 50,000점을 받아 리워드샵을 체험해 볼 수 있어요.','구독하러 가기'))go('sub');return}
+ if(trialGot()){toast('체험 포인트는 이미 받았어요');return}
+ if(ON()){$('#trialGo').disabled=true;const {data,error}=await SB.rpc('trial_points');if(error){toast(CL.msg(error));$('#trialGo').disabled=false;return}
+  toast(data?'+50,000점, 체험하기 포인트':'체험 포인트는 이미 받았어요');await CL.pullMine();render();return}
+ addPts(TRIAL,50000);save();render()};
 // 회원 탈퇴: 맨 아래, '탈퇴' 입력 후 진행
 const quitShut=()=>{$('#quitForm').hidden=true;$('#quitOpen').hidden=false;$('#quitTxt').value='';$('#quitGo').disabled=true;$('#eQuit').textContent=''};
 $('#quitOpen').onclick=()=>{$('#quitForm').hidden=false;$('#quitOpen').hidden=true;$('#quitTxt').focus()};
