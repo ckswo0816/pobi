@@ -304,12 +304,14 @@ create table if not exists public.shop_items (
 );
 insert into public.shop_items (id, n, cost) values
   ('wrap','밀랍랩 3종 세트',8000), ('coffee','커피 쿠폰',2000), ('eco','친환경 수세미',5000),
-  ('nutri','식물 영양제',1000), ('can','미니 물뿌리개',2000)
+  ('nutri','식물 영양제',2000), ('can','미니 물뿌리개',1500)
 on conflict (id) do nothing;
 -- 2026-12 가격 변경 (예전 가격 그대로일 때만 바꿈. 관리자 페이지에서 바꾼 값은 유지)
 update public.shop_items set cost = 8000 where id = 'wrap'   and cost = 800;
 update public.shop_items set cost = 2000 where id = 'coffee' and cost = 1500;
 update public.shop_items set cost = 5000 where id = 'eco'    and cost = 600;
+update public.shop_items set cost = 2000 where id = 'nutri'  and cost = 1000;
+update public.shop_items set cost = 1500 where id = 'can'    and cost = 2000;
 
 create table if not exists public.orders (
   id         bigint generated always as identity primary key,
