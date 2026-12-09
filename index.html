@@ -58,6 +58,15 @@ p,li,h1,h2,h3,summary{text-wrap:pretty}
 .menu button{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 4px;font-size:13px;color:var(--ink)}
 [data-set-skin][aria-pressed="true"]{border-color:var(--leaf);color:var(--leaf);font-weight:700}
 .seg{display:flex;gap:8px;margin-bottom:6px}
+.nickrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.nickrow b{font-size:18px}
+.privp{margin-top:8px;padding:12px;border:1px dashed var(--line);border-radius:10px}
+.mrow{display:flex;gap:8px;align-items:flex-start}
+.mrow .mmain{flex:1;min-width:0}
+.mrow .mact{display:flex;gap:6px;flex-shrink:0}
+.mrow .mact button{min-height:36px;padding:6px 10px}
+.medit textarea{width:100%;box-sizing:border-box}
+
 .dcard{padding:12px 0;border-top:1px solid var(--line)}
 .dcard:first-child{border-top:0}
 .dcard .dimg{display:block;max-width:100%;max-height:360px;border-radius:10px;margin-top:8px;image-rendering:auto}
@@ -1166,18 +1175,38 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </section>
 <section>
 <h2>내 정보</h2>
-<p id='myInfo' class='sub'></p>
-<p id='myEnv' class='sub'></p>
-<div id='nickBox' hidden style='margin-top:10px'>
-<button class='ghost sm' id='nickEdit'>닉네임 바꾸기</button>
+<p id='myGuest' class='sub' hidden>가입 없이 둘러보는 중입니다.</p>
+<div id='nickBox' hidden>
+<div class='nickrow'><b id='myNick'></b><button class='ghost sm' id='nickEdit'>닉네임 바꾸기</button></div>
 <div id='nickForm' hidden class='stack' style='margin-top:8px'>
 <div style='display:flex;gap:8px;align-items:flex-end'><label>새 닉네임<input id='nickIn' maxlength='20' autocomplete='off'></label><button type='button' class='ghost' id='nickRoll'>다시 뽑기</button></div>
 <span class='err' id='eNick'></span>
 <p class='sub'>한글, 영문, 숫자로 2~20자. 이미 쓴 글과 댓글의 이름도 같이 바뀌어요.</p>
 <div class='row'><button class='sm' id='nickSave'>저장</button><button class='ghost sm' id='nickCancel'>취소</button></div>
 </div></div>
-<label class='chk' id='pubL' hidden style='margin-top:10px'><input type='checkbox' id='posPub'><span>이웃 지도에 내 화분 위치 공개 (약 100m 단위로 흐리게, 닉네임 없이)</span></label>
-<div class='row' style='margin-top:10px'><button class='ghost sm' id='out'></button><span id='myCloud' hidden><button class='ghost sm' id='adminLink' hidden>관리자 페이지</button> <button class='ghost sm' id='delMe'>회원 탈퇴</button></span></div>
+<p id='myEnv' class='sub' style='margin-top:8px'></p>
+<div id='privBox' hidden style='margin-top:12px'>
+<button class='ghost sm' id='privOpen'>🔒 개인정보 확인</button>
+<div id='privAuth' hidden class='stack' style='margin-top:8px'>
+<p class='sub'>이메일, 동네 같은 개인정보는 비밀번호를 한 번 더 입력해야 볼 수 있어요.</p>
+<label>비밀번호<input id='privPw' type='password' autocomplete='current-password'></label>
+<span class='err' id='ePriv'></span>
+<div class='row'><button class='sm' id='privGo'>확인</button><button class='ghost sm' id='privCancel'>취소</button></div>
+</div>
+<div id='privPanel' hidden class='stack privp'>
+<p class='sub'>🔓 개인정보가 열려 있어요. 다른 화면으로 가거나 5분이 지나면 다시 잠겨요.</p>
+<label>이메일<input id='pvMail' type='email' autocomplete='email'></label>
+<label>동네<input id='pvDong' maxlength='20' placeholder='예: 관악구'></label>
+<label class='chk'><input type='checkbox' id='pvLoc'><span>대략적인 위치를 지도에 표시하는 데 동의합니다.</span></label>
+<label class='chk' id='pubL' hidden><input type='checkbox' id='posPub'><span>이웃 지도에 내 화분 위치 공개 (약 100m 단위로 흐리게, 닉네임 없이)</span></label>
+<label>새 비밀번호 (바꿀 때만 입력)<input id='pvPw' type='password' autocomplete='new-password' placeholder='영문+숫자 8자 이상'></label>
+<div id='pvSub' class='sub'></div>
+<span class='err' id='ePv'></span>
+<div class='row'><button class='sm' id='pvSave'>저장</button><button class='ghost sm' id='pvClose'>잠그기</button></div>
+<div class='row' id='myCloud' hidden><button class='ghost sm w' id='delMe'>회원 탈퇴</button></div>
+</div>
+</div>
+<div class='row' style='margin-top:12px'><button class='ghost sm' id='out'></button><button class='ghost sm' id='adminLink' hidden>관리자 페이지</button></div>
 </section>
 
 <section>
@@ -1576,15 +1605,30 @@ function renderWiki(){
  $('#srcList').innerHTML=Object.entries(POBI_ENC.sources).map(([k,v])=>`<div><b>${k}</b>${esc(v)}</div>`).join('');
  if(WF){const el=document.querySelector(`[data-key="${WK}:${CSS.escape(WF)}"]`);if(el){el.classList.add('hl');el.scrollIntoView({block:'center'})}}
 }
+// 내 활동: 글, 댓글마다 오른쪽에 수정, 삭제
+let MEDIT=null;
+const mRow=(k,id,text,inner)=>MEDIT===k+':'+id?
+ `<div class='post medit'><textarea data-mtext rows='3' maxlength='${k==='p'?500:200}'>${esc(text)}</textarea><div class='row' style='margin-top:6px'><button class='sm' data-msave='${k}:${id}'>저장</button><button class='sm ghost' data-mcancel>취소</button></div></div>`:
+ `<div class='post mrow'><div class='mmain'>${inner}</div><div class='mact'><button class='sm ghost' data-medit='${k}:${id}'>수정</button><button class='sm ghost' data-mdel='${k}:${id}'>삭제</button></div></div>`;
+const findC=id=>{for(const p of S.posts)for(const c of p.cm){if(c.id==id)return {p,list:p.cm,c};const r=(c.re||[]).find(x=>x.id==id);if(r)return {p,list:c.re,c:r}}return null};
+async function mSave(k,id,text){text=text.trim();if(!text){toast('내용을 입력해 주세요');return}
+ if(ON()&&S.user){const {error}=await SB.from(k==='p'?'posts':'comments').update({text:text.slice(0,k==='p'?500:200)}).eq('id',id);if(error){toast(CL.msg(error));return}await CL.pullFeed()}
+ else{if(k==='p'){const p=S.posts.find(x=>x.id==id);if(p)p.text=text}else{const f=findC(id);if(f)f.c.text=text}save()}
+ MEDIT=null;render();toast('고쳤어요')}
+async function mDel(k,id){if(!confirm(k==='p'?'이 글을 삭제할까요? 달린 댓글도 함께 지워져요.':'이 댓글을 삭제할까요?'))return;
+ if(ON()&&S.user){const {error}=await SB.from(k==='p'?'posts':'comments').delete().eq('id',id);if(error){toast(CL.msg(error));return}await CL.pullFeed()}
+ else{if(k==='p')S.posts=S.posts.filter(x=>x.id!=id);else{const f=findC(id);if(f){const i=f.list.indexOf(f.c);if(i>=0)f.list.splice(i,1)}}save()}
+ if(OPEN==id)OPEN=null;render();toast('삭제했어요')}
 function renderMy(){
- $('#myInfo').textContent=S.user?[S.user.nick,S.user.email,S.user.dong].filter(Boolean).join(', '):'가입 없이 둘러보는 중입니다.';
+ $('#myGuest').hidden=!!S.user;$('#privBox').hidden=!S.user;if(S.user)$('#myNick').textContent=S.user.nick;
  $('#myEnv').textContent=`재배 환경: ${S.env.space}${S.env.floor?` ${S.env.floor}층`:''}, 햇빛 ${S.env.sun}`;
  document.querySelectorAll('[data-mine]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mine===MINE));
  const mp=S.posts.filter(p=>p.mine),mc=S.posts.flatMap(p=>p.cm.flatMap(c=>[c,...c.re]).filter(c=>c.mine).map(c=>({p,c})));
- $('#mine').innerHTML=MINE==='p'?(mp.length?mp.map(p=>`<div class='post'>${pHead(p,`data-goto='${p.id}'`,false)}</div>`).join(''):`<p class='empty'>아직 쓴 글이 없습니다. 커뮤니티에서 첫 글을 올려보세요.</p>`):
-  (mc.length?mc.map(x=>`<div class='post'><button class='plink' data-goto='${x.p.id}' aria-expanded='false'><span class='ptxt'>${esc(x.c.text)}</span><span class='sub ptxt'>원글: ${esc(x.p.text)}</span></button></div>`).join(''):`<p class='empty'>아직 쓴 댓글이 없습니다.</p>`);
+ $('#mine').innerHTML=MINE==='p'?(mp.length?mp.map(p=>mRow('p',p.id,p.text,pHead(p,`data-goto='${p.id}'`,false))).join(''):`<p class='empty'>아직 쓴 글이 없습니다. 커뮤니티에서 첫 글을 올려보세요.</p>`):
+  (mc.length?mc.map(x=>mRow('c',x.c.id,x.c.text,`<button class='plink' data-goto='${x.p.id}' aria-expanded='false'><span class='ptxt'>${esc(x.c.text)}</span><span class='sub ptxt'>원글: ${esc(x.p.text)}</span></button>`)).join(''):`<p class='empty'>아직 쓴 댓글이 없습니다.</p>`);
  $('#nickBox').hidden=!S.user;
  const cl=ON()&&!!S.user;$('#myCloud').hidden=!cl;$('#adminLink').hidden=!(cl&&CL.admin);$('#pubL').hidden=!cl;if(cl)$('#posPub').checked=!!S.posPublic;
+ if(!S.user)privLock();
  renderCard();
 }
 function render(){
@@ -1609,7 +1653,11 @@ document.addEventListener("click",e=>{
  if(b=C('[data-wtab]')){WK=b.dataset.wtab;WF=null;renderWiki()}
  if(b=C('.seg [data-wk],.chip[data-wk]')){WK=b.dataset.wk;WF=b.dataset.wn||null;if(WF)WQ='';if(!$('#vHome').hidden&&document.querySelector("[data-tab='wiki']").hidden)go('wiki');renderWiki()}
  if(b=C('[data-sort]')){SORT=b.dataset.sort;renderFeed()}
- if(b=C('[data-mine]')){MINE=b.dataset.mine;renderMy()}
+ if(b=C('[data-mine]')){MINE=b.dataset.mine;MEDIT=null;renderMy()}
+ if(b=C('[data-medit]')){MEDIT=b.dataset.medit;renderMy();const ta=document.querySelector('[data-mtext]');if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}return}
+ if(b=C('[data-mcancel]')){MEDIT=null;renderMy();return}
+ if(b=C('[data-msave]')){const [k,id]=b.dataset.msave.split(':');b.disabled=true;mSave(k,+id,document.querySelector('[data-mtext]').value);return}
+ if(b=C('[data-mdel]')){const [k,id]=b.dataset.mdel.split(':');mDel(k,+id);return}
  if(b=C('[data-dk]')){DK=b.dataset.dk;renderDiary()}
  if(b=C('[data-ildel]')){if(!confirm('이 곤충 방문 기록을 지울까요?'))return;const id=+b.dataset.ildel;S.logs=S.logs.filter(x=>x.id!==id);save();render();sync(()=>SB.from('insect_logs').delete().eq('id',id))}
  if(b=C('[data-pldel]')){if(!confirm('이 식물 기록을 지울까요?'))return;const id=+b.dataset.pldel;S.plogs=S.plogs.filter(x=>x.id!==id);save();render();sync(()=>SB.from('plant_logs').delete().eq('id',id))}
@@ -1716,6 +1764,35 @@ $('#goGuest').onclick=()=>{S.guest=true;save();go('home')};
 $('#backStart').onclick=()=>go('start');
 const fresh=()=>({pots:[],logs:[],plogs:[],pos:null,pts:[],posts:ON()?S.posts:seed(),env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{},skin:S.skin});
 $('#out').onclick=async()=>{if(ON()&&S.user){await SB.auth.signOut();return}S.user=null;S.guest=false;save();render();go('start')};
+/* ===== 개인정보 확인 (비밀번호 다시 입력) ===== */
+// 서버 없는 데모에서는 비밀번호를 해시로만 이 기기에 저장해 확인해요
+const pwHash=async p=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pobi:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'x'+p.length}};
+let PRIV_T=null;
+function privLock(){clearTimeout(PRIV_T);$('#privPanel').hidden=true;$('#privAuth').hidden=true;$('#privOpen').hidden=false;$('#privPw').value='';$('#pvPw').value='';setErr('#ePriv','');setErr('#ePv','')}
+function privShow(){$('#privAuth').hidden=true;$('#privOpen').hidden=true;$('#privPanel').hidden=false;
+ $('#pvMail').value=S.user.email||'';$('#pvDong').value=S.user.dong||'';$('#pvLoc').checked=!!S.user.loc;
+ $('#pvSub').innerHTML=S.sub?`화분 키트 배송 정보: ${esc(S.sub.name)}, ${esc(S.sub.phone)}, ${esc(S.sub.addr)} <button class='ghost sm' data-go='sub'>구독 관리</button>`:'';
+ clearTimeout(PRIV_T);PRIV_T=setTimeout(()=>{privLock();toast('개인정보 화면을 다시 잠갔어요')},5*60*1000)}
+$('#privOpen').onclick=()=>{$('#privAuth').hidden=false;$('#privOpen').hidden=true;$('#privPw').focus()};
+$('#privCancel').onclick=privLock;$('#pvClose').onclick=privLock;
+$('#privPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#privGo').click()});
+$('#privGo').onclick=async()=>{const pw=$('#privPw').value;if(!pw){setErr('#ePriv','비밀번호를 입력해 주세요.');return}
+ const B=$('#privGo');B.disabled=true;let ok=false;
+ if(ON()){const {error}=await SB.auth.signInWithPassword({email:S.user.email,password:pw});ok=!error;if(error)setErr('#ePriv',/Invalid login/i.test(error.message)?'비밀번호가 맞지 않아요.':CL.msg(error))}
+ else{const h=await pwHash(pw);if(!S.user.pwh){S.user.pwh=h;save();ok=true}else ok=h===S.user.pwh;if(!ok)setErr('#ePriv','비밀번호가 맞지 않아요.')}
+ B.disabled=false;$('#privPw').value='';if(ok){setErr('#ePriv','');privShow()}};
+$('#pvSave').onclick=async()=>{const mail=$('#pvMail').value.trim(),dong=$('#pvDong').value.trim().slice(0,20),loc=$('#pvLoc').checked,pw=$('#pvPw').value;
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){setErr('#ePv','이메일 형식을 확인해 주세요.');return}
+ if(pw&&!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(pw)){setErr('#ePv','새 비밀번호는 영문과 숫자를 포함해 8자 이상이어야 해요.');return}
+ const B=$('#pvSave');B.disabled=true;const msg=[];
+ if(ON()){const r=await SB.from('profiles').update({dong,loc_ok:loc}).eq('id',CL.uid);if(r.error){B.disabled=false;setErr('#ePv',CL.msg(r.error));return}
+  const up={};if(mail!==S.user.email)up.email=mail;if(pw)up.password=pw;
+  if(Object.keys(up).length){const {error}=await SB.auth.updateUser(up,{emailRedirectTo:location.origin+location.pathname});if(error){B.disabled=false;setErr('#ePv',CL.msg(error));return}
+   if(up.email)msg.push('새 이메일로 확인 메일을 보냈어요. 메일의 링크를 누르면 바뀌어요');if(up.password)msg.push('비밀번호를 바꿨어요')}
+  await CL.pullMine()}
+ else{S.user.email=mail;S.user.dong=dong;S.user.loc=loc;if(pw)S.user.pwh=await pwHash(pw);save()}
+ B.disabled=false;$('#pvPw').value='';setErr('#ePv','');render();privShow();toast(msg.length?msg.join('. '):'개인정보를 저장했어요')};
+window.addEventListener('hashchange',()=>{if(location.hash!=='#my')privLock()});
 /* ===== 닉네임 바꾸기 ===== */
 const NICK_RE=/^[가-힣A-Za-z0-9_ ]{2,20}$/,NICK_BAN=/관리자|운영자|admin|pobi/i;
 const nickClean=v=>v.replace(/\s+/g,' ').trim();
@@ -1750,7 +1827,7 @@ $('#sGo').onclick=()=>{
    $('#sPw').value='';$('#sPw2').value='';reroll();
    if(data.session){toast('가입을 환영해요! 알 등급으로 시작합니다');PENDING_HOME=true}
    else{$('#lMail').value=mail;go('login');setErr('#eLogin','');$('#lInfo').textContent='인증 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요.'}});return}
- S.user={nick,email:mail,dong:$('#sDong').value.trim(),loc:$('#sLoc').checked,joined:today()};
+ S.user={nick,email:mail,dong:$('#sDong').value.trim(),loc:$('#sLoc').checked,joined:today()};pwHash(pw).then(h=>{if(S.user){S.user.pwh=h;save()}});
  S.env.space=space;S.env.floor=hasFloor(space)?+fv:null;S.skin=pobiNickKind(nick);S.env.sun=$('#sSun').value;S.guest=false;save();
  $('#sPw').value='';$('#sPw2').value='';reroll();skin();render();go('home');toast('가입을 환영해요! 알 등급으로 시작합니다');
 };
