@@ -52,7 +52,10 @@ declare
   m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
   n text := nullif(trim(m->>'nick'), '');
 begin
-  if n is null then n := '이웃' || floor(random()*9000+1000)::int; end if;
+  n := btrim(regexp_replace(coalesce(n, ''), '\s+', ' ', 'g'));
+  if n !~ '^[가-힣A-Za-z0-9_ ]{2,20}$' or n ~* '(관리자|운영자|admin|pobi)' then
+    n := '이웃 ' || floor(random()*9000+1000)::int;
+  end if;
   -- 닉네임이 겹치면 숫자를 붙임
   while exists (select 1 from public.profiles where nick = n) loop
     n := left(n, 26) || floor(random()*900+100)::int;
@@ -87,6 +90,29 @@ end $$;
 drop trigger if exists guard_profile on public.profiles;
 create trigger guard_profile before update on public.profiles
   for each row execute function public.guard_profile();
+
+-- 닉네임 바꾸기: 형식 확인 후, 이미 쓴 글과 댓글의 이름도 함께 바꿈
+create or replace function public.on_nick_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.nick is distinct from old.nick then
+    new.nick := btrim(regexp_replace(new.nick, '\s+', ' ', 'g'));
+    if new.nick !~ '^[가-힣A-Za-z0-9_ ]{2,20}$' then
+      raise exception '닉네임은 한글, 영문, 숫자로 2~20자까지 쓸 수 있어요';
+    end if;
+    if new.nick ~* '(관리자|운영자|admin|pobi)' and not public.is_admin() then
+      raise exception '쓸 수 없는 단어가 들어 있어요';
+    end if;
+    perform set_config('pobi.bypass', 'on', true);
+    update public.posts set nick = new.nick where user_id = new.id;
+    update public.comments set nick = new.nick where user_id = new.id;
+    perform set_config('pobi.bypass', '', true);
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_nick_change on public.profiles;
+create trigger on_nick_change before update of nick on public.profiles
+  for each row execute function public.on_nick_change();
 
 -- ---------------------------------------------------------------------
 -- 2. 점수 내역 (점수는 서버에서만 적립)
@@ -135,6 +161,7 @@ create or replace function public.on_insect_log() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.award(new.user_id, 'firstlog', '첫 곤충 방문 기록', 100);
+  if new.d = public.kst_today() then perform public.quest_done(new.user_id, 'watch'); end if;
   return new;
 end $$;
 drop trigger if exists on_insect_log on public.insect_logs;
@@ -171,12 +198,20 @@ drop trigger if exists on_attendance on public.attendance;
 create trigger on_attendance after insert on public.attendance
   for each row execute function public.on_attendance();
 
+create or replace function public.quest_name(k text) returns text
+language sql immutable as $$
+  select case k when 'water' then '화분에 물 주기' when 'watch' then '곤충 방문 기록하기'
+                when 'comment' then '이웃 글에 댓글 남기기' else k end
+$$;
+
 create table if not exists public.todo_logs (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   d       date not null default public.kst_today(),
-  kind    text not null check (kind in ('water','watch','leaf')),
+  kind    text not null,                      -- 퀘스트 이름 (서버만 기록)
   primary key (user_id, d, kind)
 );
+-- 예전 버전에서 업데이트할 때: 퀘스트 종류 제한 해제
+alter table public.todo_logs drop constraint if exists todo_logs_kind_check;
 
 create or replace function public.on_todo() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -185,12 +220,34 @@ begin
     raise exception '오늘 할 일만 체크할 수 있어요';
   end if;
   perform public.award(new.user_id, 'todo:' || new.d || ':' || new.kind,
-    '오늘 할 일: ' || case new.kind when 'water' then '물 주기' when 'watch' then '곤충 관찰' else '잎 상태 확인' end, 10);
+    '오늘 할 일: ' || public.quest_name(new.kind), 10);
   return new;
 end $$;
 drop trigger if exists on_todo on public.todo_logs;
 create trigger on_todo after insert on public.todo_logs
   for each row execute function public.on_todo();
+
+-- 오늘 할 일(퀘스트)은 회원이 직접 체크할 수 없고, 아래 행동을 하면 서버가 자동으로 체크함
+--   water   : 내 화분에서 '물 줬어요' (pots.last를 오늘로)
+--   watch   : 곤충 방문 기록 저장 (insect_logs 추가)
+--   comment : 커뮤니티 댓글이나 답글 (comments 추가)
+-- 퀘스트를 바꿀 때는 quest_name()과 아래 트리거, 사이트 main.js의 TODO 목록을 같이 바꿔요.
+create or replace function public.quest_done(uid uuid, k text) returns void
+language sql security definer set search_path = public as $$
+  insert into public.todo_logs (user_id, d, kind) values (uid, public.kst_today(), k)
+  on conflict do nothing
+$$;
+revoke execute on function public.quest_done(uuid, text) from public, anon, authenticated;
+
+create or replace function public.on_pot_water() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.last = public.kst_today() then perform public.quest_done(new.user_id, 'water'); end if;
+  return new;
+end $$;
+drop trigger if exists on_pot_water on public.pots;
+create trigger on_pot_water after update of last on public.pots
+  for each row execute function public.on_pot_water();
 
 -- ---------------------------------------------------------------------
 -- 5. 리워드샵, 구독
@@ -414,6 +471,7 @@ begin
   else
     perform public.award(new.user_id, 'cmt:' || new.id, '댓글 작성', 5);
   end if;
+  perform public.quest_done(new.user_id, 'comment');
   return new;
 end $$;
 drop trigger if exists on_comment on public.comments;
@@ -546,13 +604,16 @@ create policy "점수 보기"   on public.point_ledger for select using (user_id
 do $$
 declare t text;
 begin
-  foreach t in array array['pots','insect_logs','attendance','todo_logs'] loop
+  foreach t in array array['pots','insect_logs','attendance'] loop
     execute format('create policy "본인 보기" on public.%I for select using (user_id = auth.uid() or public.is_admin())', t);
     execute format('create policy "본인 추가" on public.%I for insert with check (user_id = auth.uid() and public.is_active())', t);
     execute format('create policy "본인 수정" on public.%I for update using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
     execute format('create policy "본인 삭제" on public.%I for delete using (user_id = auth.uid() or public.is_admin())', t);
   end loop;
 end $$;
+
+-- 오늘 할 일: 보기만 (체크는 서버가 행동을 보고 자동으로)
+create policy "할 일 보기" on public.todo_logs for select using (user_id = auth.uid() or public.is_admin());
 
 -- 상품: 누구나 보기, 관리자만 관리
 create policy "상품 보기"   on public.shop_items for select using (true);

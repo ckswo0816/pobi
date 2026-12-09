@@ -97,8 +97,10 @@ button.plink{display:block;width:100%;text-align:left;background:transparent;col
 .ladder .off{opacity:.45}
 .todo{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:16px;color:var(--ink);flex-direction:row;min-width:0}
 .todo:first-child{border-top:0}
-.todo input{width:24px;height:24px;min-height:0;accent-color:var(--leaf)}
-.todo.done span{text-decoration:line-through;color:var(--sub)}
+.todo .tq{flex:1;display:flex;flex-direction:column;min-width:0}
+.todo .tq small{font-size:13px}
+.todo .tok{color:var(--leaf);font-size:14px;white-space:nowrap}
+.todo.done .tn{text-decoration:line-through;color:var(--sub)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px;text-align:center;font-size:14px}
 .cal .h{color:var(--sub);font-size:12px}
 .cal .d{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);position:relative}
@@ -1022,7 +1024,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>오늘 할 일</h2>
 <p class='sub' id='todoDate'></p>
 <div id='todoList' style='margin-top:8px'></div>
-<p class='leg'>하나 끝낼 때마다 10점. 내 화분에서 ‘물 줬어요’를 누르거나 곤충 방문을 기록하면 자동으로 체크돼요.<br>할 일은 매일 새로 시작해요.</p>
+<p class='leg'>하나 끝낼 때마다 10점. 직접 체크하는 게 아니라, 앱에서 해당 활동을 하면 자동으로 체크돼요.<br>할 일은 매일 새로 시작해요.</p>
 </section>
 </div>
 
@@ -1135,6 +1137,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>내 정보</h2>
 <p id='myInfo' class='sub'></p>
 <p id='myEnv' class='sub'></p>
+<div id='nickBox' hidden style='margin-top:10px'>
+<button class='ghost sm' id='nickEdit'>닉네임 바꾸기</button>
+<div id='nickForm' hidden class='stack' style='margin-top:8px'>
+<div style='display:flex;gap:8px;align-items:flex-end'><label>새 닉네임<input id='nickIn' maxlength='20' autocomplete='off'></label><button type='button' class='ghost' id='nickRoll'>다시 뽑기</button></div>
+<span class='err' id='eNick'></span>
+<p class='sub'>한글, 영문, 숫자로 2~20자. 이미 쓴 글과 댓글의 이름도 같이 바뀌어요.</p>
+<div class='row'><button class='sm' id='nickSave'>저장</button><button class='ghost sm' id='nickCancel'>취소</button></div>
+</div></div>
 <label class='chk' id='pubL' hidden style='margin-top:10px'><input type='checkbox' id='posPub'><span>이웃 지도에 내 화분 위치 공개 (약 100m 단위로 흐리게, 닉네임 없이)</span></label>
 <div class='row' style='margin-top:10px'><button class='ghost sm' id='out'></button><span id='myCloud' hidden><button class='ghost sm' id='adminLink' hidden>관리자 페이지</button> <button class='ghost sm' id='delMe'>회원 탈퇴</button></span></div>
 </section>
@@ -1264,14 +1274,20 @@ const skinK=()=>S.skin==='butterfly'?'butterfly':'bee';
 const gradeIdx=()=>{if(!S.user)return 0;const e=earned(),g=GRADES[skinK()];let i=1;for(let j=1;j<g.length;j++)if(e>=g[j].min)i=j;return i};
 
 /* ===== 오늘 할 일 ===== */
-const TODO=[{k:'water',n:'물 주기',ic:'ic_water'},{k:'watch',n:'곤충 관찰',ic:'ic_watch'},{k:'leaf',n:'잎 상태 확인',ic:'ic_leafchk'}];
+// 오늘 할 일(퀘스트). 직접 체크하지 않고, 앱에서 해당 행동을 하면 자동으로 체크돼요.
+// k: 서버(schema.sql의 quest_done 호출)와 같은 이름, how: 어떻게 하면 체크되는지, go: '하러 가기' 버튼이 여는 화면
+const TODO=[
+ {k:'water',n:'화분에 물 주기',ic:'ic_water',how:"내 화분에서 '물 줬어요' 누르기",go:'pots'},
+ {k:'watch',n:'곤충 방문 기록하기',ic:'ic_watch',how:'내 화분에서 곤충 방문 기록 저장하기',go:'pots'},
+ {k:'comment',n:'이웃 글에 댓글 남기기',ic:'ic_leafchk',how:'커뮤니티 글에 댓글이나 답글 쓰기',go:'comm'}];
 const todoNow=()=>{if(!S.todo||S.todo.date!==today())S.todo={date:today(),done:{},paid:{}};return S.todo};
 const todoLeft=()=>{const t=todoNow();return TODO.filter(x=>!t.done[x.k]).length};
-function setTodo(k,v){const t=todoNow();t.done[k]=v;if(v&&!t.paid[k]&&addPts('오늘 할 일: '+TODO.find(x=>x.k===k).n,10))t.paid[k]=1;save();renderTodo();renderToday();renderPts();renderCard();
- sync(()=>v?SB.from('todo_logs').upsert({user_id:CL.uid,d:today(),kind:k},{onConflict:'user_id,d,kind',ignoreDuplicates:true}):SB.from('todo_logs').delete().eq('user_id',CL.uid).eq('d',today()).eq('kind',k))}
+// 행동을 하면 호출됨(사용자가 직접 체크할 수 없음). 서버 연결 시에는 서버가 같은 행동을 보고 따로 체크하고 점수를 줌
+function questDone(k){const t=todoNow(),q=TODO.find(x=>x.k===k);if(!q||t.done[k])return;t.done[k]=1;
+ if(!t.paid[k]&&addPts('오늘 할 일: '+q.n,10))t.paid[k]=1;save();renderTodo();renderToday();renderPts();renderCard()}
 function renderTodo(){const t=todoNow();
  $('#todoDate').textContent=`${today()}, ${todoLeft()?`${todoLeft()}개 남음`:'모두 끝냈어요!'}`;
- $('#todoList').innerHTML=TODO.map(x=>`<label class='todo${t.done[x.k]?' done':''}'><input type='checkbox' data-todo='${x.k}' ${t.done[x.k]?'checked':''}><span class='tic' aria-hidden='true'>${img(x.ic)}</span><span>${x.n}</span></label>`).join('');}
+ $('#todoList').innerHTML=TODO.map(x=>`<div class='todo${t.done[x.k]?' done':''}'><span class='tic' aria-hidden='true'>${img(x.ic)}</span><span class='tq'><span class='tn'>${x.n}</span><small class='sub'>${x.how}</small></span>${t.done[x.k]?`<b class='tok'>완료</b>`:`<button class='sm ghost' data-go='${x.go}'>하러 가기</button>`}</div>`).join('');}
 
 /* ===== 출석 ===== */
 const streakOf=d=>{let n=0;while(S.att.includes(d)){n++;d=addDay(d,-1)}return n};
@@ -1525,6 +1541,7 @@ function renderMy(){
  const mp=S.posts.filter(p=>p.mine),mc=S.posts.flatMap(p=>p.cm.flatMap(c=>[c,...c.re]).filter(c=>c.mine).map(c=>({p,c})));
  $('#mine').innerHTML=MINE==='p'?(mp.length?mp.map(p=>`<div class='post'>${pHead(p,`data-goto='${p.id}'`,false)}</div>`).join(''):`<p class='empty'>아직 쓴 글이 없습니다. 커뮤니티에서 첫 글을 올려보세요.</p>`):
   (mc.length?mc.map(x=>`<div class='post'><button class='plink' data-goto='${x.p.id}' aria-expanded='false'><span class='ptxt'>${esc(x.c.text)}</span><span class='sub ptxt'>원글: ${esc(x.p.text)}</span></button></div>`).join(''):`<p class='empty'>아직 쓴 댓글이 없습니다.</p>`);
+ $('#nickBox').hidden=!S.user;
  const cl=ON()&&!!S.user;$('#myCloud').hidden=!cl;$('#adminLink').hidden=!(cl&&CL.admin);$('#pubL').hidden=!cl;if(cl)$('#posPub').checked=!!S.posPublic;
  renderCard();
 }
@@ -1542,7 +1559,7 @@ document.addEventListener("click",e=>{
  const g=t.closest('[data-go]');if(g)go(g.dataset.go);
  if(t.dataset.setSkin){S.skin=t.dataset.setSkin;save();skin();if(ON()&&S.user)SB.from('profiles').update({skin:S.skin}).eq('id',CL.uid).then(()=>{})}
  if(t.dataset.add)addPot(+t.dataset.add);
- if(t.dataset.water){const o=S.pots.find(x=>x.id==t.dataset.water);if(o){o.last=today();save();render();sync(()=>SB.from('pots').update({last:today()}).eq('id',o.id));if(!todoNow().done.water)setTodo('water',true)}}
+ if(t.dataset.water){const o=S.pots.find(x=>x.id==t.dataset.water);if(o){o.last=today();save();render();sync(()=>SB.from('pots').update({last:today()}).eq('id',o.id));questDone('water')}}
  if(t.dataset.del){const id=+t.dataset.del;S.pots=S.pots.filter(x=>x.id!=id);save();render();sync(()=>SB.from('pots').delete().eq('id',id))}
  if(t.dataset.buy&&ON()&&S.user){const x=POBI_SHOP.find(s=>s.id===t.dataset.buy);t.disabled=true;SB.rpc('buy',{item:t.dataset.buy}).then(async r=>{toast(r.error?CL.msg(r.error):`${x?x.n:'상품'} 교환 완료, -${(x?x.cost:0).toLocaleString()}점`);await CL.pullMine();render()})}
  else if(t.dataset.buy){const x=POBI_SHOP.find(s=>s.id===t.dataset.buy);if(x&&S.user&&balance()>=x.cost){S.spent.push({date:today(),item:x.n,cost:x.cost});save();render();toast(`${x.n} 교환 완료, -${x.cost.toLocaleString()}점`)}}
@@ -1559,12 +1576,11 @@ document.addEventListener("click",e=>{
  if(t.dataset.pdel){if(!confirm('이 글을 삭제할까요?'))return;SB.from('posts').delete().eq('id',+t.dataset.pdel).then(async r=>{toast(r.error?CL.msg(r.error):'글을 삭제했어요');OPEN=null;await CL.pullFeed();render()})}
  if(t.dataset.cdel){if(!confirm('이 댓글을 삭제할까요?'))return;SB.from('comments').delete().eq('id',+t.dataset.cdel).then(async r=>{toast(r.error?CL.msg(r.error):'댓글을 삭제했어요');await CL.pullFeed();render()})}
  if(t.dataset.re){RE=+t.dataset.re;renderFeed();const i=$(`[data-ri='${RE}']`);if(i)i.focus()}
- if(t.dataset.rs&&ON()){if(needUser('답글'))return;const v=$(`[data-ri='${t.dataset.rs}']`).value.trim(),p=S.posts.find(x=>x.cm.some(c=>c.id==t.dataset.rs));if(v&&p){RE=null;cmtPts();t.disabled=true;SB.from('comments').insert({post_id:p.id,parent_id:+t.dataset.rs,text:v.slice(0,200)}).then(async r=>{if(r.error)toast(CL.msg(r.error));await Promise.all([CL.pullFeed(),CL.pullMine()]);render()})}}
- else if(t.dataset.rs){const v=$(`[data-ri='${t.dataset.rs}']`).value.trim(),c=S.posts.flatMap(x=>x.cm).find(x=>x.id==t.dataset.rs);if(v&&c){c.re.push({id:Date.now(),nick:me(),text:v,mine:true,date:today()});RE=null;cmtPts();save();render()}}
- if(t.dataset.cm&&ON()){if(needUser('댓글'))return;const v=document.querySelector(`[data-ci='${t.dataset.cm}']`).value.trim();if(v){cmtPts();t.disabled=true;SB.from('comments').insert({post_id:+t.dataset.cm,text:v.slice(0,200)}).then(async r=>{if(r.error)toast(CL.msg(r.error));await Promise.all([CL.pullFeed(),CL.pullMine()]);render()})}}
- else if(t.dataset.cm){const v=document.querySelector(`[data-ci='${t.dataset.cm}']`).value.trim();if(v){S.posts.find(x=>x.id==t.dataset.cm).cm.push({id:Date.now(),nick:me(),text:v,mine:true,date:today(),re:[]});cmtPts();save();render()}}
+ if(t.dataset.rs&&ON()){if(needUser('답글'))return;const v=$(`[data-ri='${t.dataset.rs}']`).value.trim(),p=S.posts.find(x=>x.cm.some(c=>c.id==t.dataset.rs));if(v&&p){RE=null;cmtPts();questDone('comment');t.disabled=true;SB.from('comments').insert({post_id:p.id,parent_id:+t.dataset.rs,text:v.slice(0,200)}).then(async r=>{if(r.error)toast(CL.msg(r.error));await Promise.all([CL.pullFeed(),CL.pullMine()]);render()})}}
+ else if(t.dataset.rs){const v=$(`[data-ri='${t.dataset.rs}']`).value.trim(),c=S.posts.flatMap(x=>x.cm).find(x=>x.id==t.dataset.rs);if(v&&c){c.re.push({id:Date.now(),nick:me(),text:v,mine:true,date:today()});RE=null;cmtPts();questDone('comment');save();render()}}
+ if(t.dataset.cm&&ON()){if(needUser('댓글'))return;const v=document.querySelector(`[data-ci='${t.dataset.cm}']`).value.trim();if(v){cmtPts();questDone('comment');t.disabled=true;SB.from('comments').insert({post_id:+t.dataset.cm,text:v.slice(0,200)}).then(async r=>{if(r.error)toast(CL.msg(r.error));await Promise.all([CL.pullFeed(),CL.pullMine()]);render()})}}
+ else if(t.dataset.cm){const v=document.querySelector(`[data-ci='${t.dataset.cm}']`).value.trim();if(v){S.posts.find(x=>x.id==t.dataset.cm).cm.push({id:Date.now(),nick:me(),text:v,mine:true,date:today(),re:[]});cmtPts();questDone('comment');save();render()}}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.todo)setTodo(t.dataset.todo,t.checked)});
 $("#lb").addEventListener("click",async()=>{
  const o=S.pots.find(x=>x.id==$("#lp").value);
  if(!o){$("#lp").focus();return}
@@ -1572,7 +1588,7 @@ $("#lb").addEventListener("click",async()=>{
  ptsOnce('log','첫 곤충 방문 기록',100);
  $('#lm').value='';$('#lf').value='';save();render();
  sync(()=>SB.from('insect_logs').insert({user_id:CL.uid,d:l.date,pn:l.pn,ins:l.ins,memo:l.memo.slice(0,200),img:l.img||null}));
- if(!todoNow().done.watch)setTodo('watch',true);
+ questDone('watch');
 });
 $("#reset").addEventListener("click",e=>{const B=e.currentTarget;if(!B.dataset.sure){B.dataset.sure='1';B.textContent='한 번 더 누르면 모두 지워져요';setTimeout(()=>{delete B.dataset.sure;B.textContent='모든 기록 지우기'},3000);return}
  delete B.dataset.sure;B.textContent='모든 기록 지우기';
@@ -1645,6 +1661,21 @@ $('#goGuest').onclick=()=>{S.guest=true;save();go('home')};
 $('#backStart').onclick=()=>go('start');
 const fresh=()=>({pots:[],logs:[],pos:null,pts:[],posts:ON()?S.posts:seed(),env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{},skin:S.skin});
 $('#out').onclick=async()=>{if(ON()&&S.user){await SB.auth.signOut();return}S.user=null;S.guest=false;save();render();go('start')};
+/* ===== 닉네임 바꾸기 ===== */
+const NICK_RE=/^[가-힣A-Za-z0-9_ ]{2,20}$/,NICK_BAN=/관리자|운영자|admin|pobi/i;
+const nickClean=v=>v.replace(/\s+/g,' ').trim();
+$('#nickEdit').onclick=()=>{$('#nickIn').value=S.user.nick;setErr('#eNick','');$('#nickForm').hidden=false;$('#nickEdit').hidden=true;$('#nickIn').focus()};
+$('#nickCancel').onclick=()=>{$('#nickForm').hidden=true;$('#nickEdit').hidden=false};
+$('#nickRoll').onclick=()=>{$('#nickIn').value=pobiNick();setErr('#eNick','')};
+$('#nickSave').onclick=async()=>{const n=nickClean($('#nickIn').value);
+ if(!NICK_RE.test(n)){setErr('#eNick','한글, 영문, 숫자로 2~20자까지 쓸 수 있어요.');return}
+ if(NICK_BAN.test(n)){setErr('#eNick','쓸 수 없는 단어가 들어 있어요.');return}
+ if(n===S.user.nick){$('#nickCancel').click();return}
+ if(ON()){const B=$('#nickSave');B.disabled=true;const {error}=await SB.from('profiles').update({nick:n}).eq('id',CL.uid);B.disabled=false;
+  if(error){setErr('#eNick',CL.msg(error));return}await Promise.all([CL.pullMine(),CL.pullFeed()])}
+ else{const old=S.user.nick;S.user.nick=n;S.posts.forEach(p=>{if(p.mine)p.nick=n;p.cm.forEach(c=>{if(c.mine)c.nick=n;(c.re||[]).forEach(r=>{if(r.mine)r.nick=n})})});save()}
+ $('#nickForm').hidden=true;$('#nickEdit').hidden=false;render();toast(`닉네임을 '${n}'(으)로 바꿨어요`)};
+$('#nickIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#nickSave').click()});
 const reroll=()=>{const n=pobiNick();$('#sNick').value=n;$('#sKind').textContent=pobiNickKind(n)==='butterfly'?'🦋 나비 닉네임이라 나비 테마로 시작해요.':'🐝 벌 닉네임이라 벌 테마로 시작해요.'};
 reroll();$('#sReroll').onclick=reroll;
 const floorUI=()=>{$('#sFloorL').hidden=!hasFloor($('#sSpace').value)};

@@ -18,6 +18,7 @@ const CL={
   if(/Email not confirmed/i.test(m))return '메일함에서 인증 메일의 링크를 먼저 눌러 주세요.';
   if(/already registered|already been registered/i.test(m))return '이미 가입된 이메일이에요. 로그인해 주세요.';
   if(/rate limit|too many/i.test(m))return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+  if(/duplicate key|profiles_nick_key/i.test(m))return '이미 다른 사람이 쓰는 닉네임이에요.';
   if(/row-level security/i.test(m))return '권한이 없거나 이용이 정지된 계정이에요.';
   if(/Failed to fetch|NetworkError/i.test(m))return '인터넷 연결을 확인해 주세요.';
   return m},
