@@ -674,3 +674,26 @@ begin
 end $$;
 
 -- 끝! 관리자 지정은 admin.sql 안내를 따라 주세요.
+
+-- ---------------------------------------------------------------------
+-- 12. 화분 일지: 식물 기록 (본인만 볼 수 있음. 관리자도 볼 수 없음)
+-- ---------------------------------------------------------------------
+create table if not exists public.plant_logs (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  d          date not null default public.kst_today(),
+  pot_id     bigint references public.pots(id) on delete set null,
+  pn         text not null check (char_length(pn) <= 40),
+  memo       text default '' check (char_length(memo) <= 300),
+  img        text check (img is null or char_length(img) <= 300000),   -- 줄인 사진(약 640px)
+  created_at timestamptz not null default now()
+);
+alter table public.plant_logs enable row level security;
+drop policy if exists "본인 일지 보기" on public.plant_logs;
+drop policy if exists "본인 일지 쓰기" on public.plant_logs;
+drop policy if exists "본인 일지 수정" on public.plant_logs;
+drop policy if exists "본인 일지 삭제" on public.plant_logs;
+create policy "본인 일지 보기" on public.plant_logs for select using (user_id = auth.uid());
+create policy "본인 일지 쓰기" on public.plant_logs for insert with check (user_id = auth.uid() and public.is_active() and d <= public.kst_today());
+create policy "본인 일지 수정" on public.plant_logs for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "본인 일지 삭제" on public.plant_logs for delete using (user_id = auth.uid());

@@ -26,16 +26,17 @@ const CL={
  async pullMine(){
   if(!SB||!CL.uid)return;
   const u=CL.uid;
-  const [pr,po,lg,at,td,le,od,sb,ad]=await Promise.all([
+  const [pr,po,lg,at,td,le,od,sb,ad,pl]=await Promise.all([
    SB.from('profiles').select('*').eq('id',u).maybeSingle(),
    SB.from('pots').select('id,pid,last').eq('user_id',u).order('id'),
-   SB.from('insect_logs').select('d,pn,ins,memo,img').eq('user_id',u).order('id'),
+   SB.from('insect_logs').select('id,d,pn,ins,memo,img').eq('user_id',u).order('id'),
    SB.from('attendance').select('d').eq('user_id',u).order('d'),
    SB.from('todo_logs').select('kind').eq('user_id',u).eq('d',today()),
    SB.from('point_ledger').select('d,why,p,key').eq('user_id',u).order('id'),
    SB.from('orders').select('d,item_name,cost,status').eq('user_id',u).order('id'),
    SB.from('subscriptions').select('*').eq('user_id',u).maybeSingle(),
-   SB.rpc('is_admin')]);
+   SB.rpc('is_admin'),
+   SB.from('plant_logs').select('id,d,pot_id,pn,memo,img').eq('user_id',u).order('id')]);
   const p=pr.data;if(!p)return;
   const email=(CL.session&&CL.session.user&&CL.session.user.email)||'';
   S.user={id:u,nick:p.nick,email,dong:p.dong||'',loc:p.loc_ok,joined:p.joined,banned:p.banned};
@@ -43,7 +44,8 @@ const CL={
   S.env={space:p.space,floor:p.floor,sun:p.sun,lvl:p.lvl};S.skin=p.skin;
   S.pos=p.pos_la!=null?{la:p.pos_la,ln:p.pos_ln}:null;S.posPublic=p.pos_public;
   S.pots=(po.data||[]).filter(o=>plant(o.pid)).map(o=>({id:o.id,pid:o.pid,last:o.last}));
-  S.logs=(lg.data||[]).map(l=>({date:l.d,pn:l.pn,ins:l.ins,memo:l.memo||'',img:l.img||undefined}));
+  S.logs=(lg.data||[]).map(l=>({id:l.id,date:l.d,pn:l.pn,ins:l.ins,memo:l.memo||'',img:l.img||undefined}));
+  S.plogs=(pl.data||[]).map(l=>({id:l.id,date:l.d,pot:l.pot_id,pn:l.pn,memo:l.memo||'',img:l.img||undefined}));
   S.att=(at.data||[]).map(x=>x.d);
   const keys=new Set((le.data||[]).map(x=>x.key));
   const done={},paid={};(td.data||[]).forEach(x=>done[x.kind]=1);TODO.forEach(x=>{if(keys.has(`todo:${today()}:${x.k}`))paid[x.k]=1});

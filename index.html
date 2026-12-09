@@ -25,7 +25,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:14px;p
 .today .sub{color:inherit;opacity:.85}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 label{font-size:13px;color:var(--sub);display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px}
-select,input{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+select,input,textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
 button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:9px 14px;min-height:44px;background:var(--leaf);color:var(--leaf-ink)}
 button.ghost{background:transparent;color:var(--sub);border:1px solid var(--line)}
 button.sm{min-height:36px;padding:6px 10px;font-size:14px}
@@ -58,6 +58,12 @@ p,li,h1,h2,h3,summary{text-wrap:pretty}
 .menu button{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 4px;font-size:13px;color:var(--ink)}
 [data-set-skin][aria-pressed="true"]{border-color:var(--leaf);color:var(--leaf);font-weight:700}
 .seg{display:flex;gap:8px;margin-bottom:6px}
+.dcard{padding:12px 0;border-top:1px solid var(--line)}
+.dcard:first-child{border-top:0}
+.dcard .dimg{display:block;max-width:100%;max-height:360px;border-radius:10px;margin-top:8px;image-rendering:auto}
+.dcard .dh{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.dcard p{margin:6px 0 0;white-space:pre-wrap}
+textarea{resize:vertical;min-height:80px}
 .seg button{flex:1;background:transparent;color:var(--sub);border:1px solid var(--line)}
 .seg [aria-pressed="true"]{border-color:var(--leaf);color:var(--leaf);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--sub)}
@@ -922,6 +928,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>메뉴</h2>
 <div class='menu'>
 <button data-go='find'><span aria-hidden='true' data-ic='ic_find'></span>식물 찾기</button>
+<button data-go='diary'><span aria-hidden='true' data-ic='ic_pot'></span>화분 일지</button>
 <button data-go='sub'><span aria-hidden='true' data-ic='ic_sub'></span>식물 구독</button>
 <button data-go='shop'><span aria-hidden='true' data-ic='ic_gift'></span>리워드샵</button>
 <button data-go='todo'><span aria-hidden='true' data-ic='ic_todo'></span>오늘 할 일</button>
@@ -938,6 +945,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>내 화분</h2>
 <p class="sub">물을 주고 '물 줬어요'를 누르면 다음 물주기 날까지 버튼이 회색으로 잠겨요.</p>
 <div id="pots"></div>
+<div class='row' style='margin-top:10px'><button class='ghost' data-go='diary' style='flex:1'><span class='si' data-ic='ic_pot'></span>화분 일지 쓰기</button></div>
 </section>
 
 <section>
@@ -959,16 +967,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div id="bloomNote" class="note"></div>
 </section>
 
-<section>
-<h2>곤충 방문 기록</h2>
-<p class="sub">꽃에서 본 곤충을 남기면 내 화분의 효과를 눈으로 확인할 수 있습니다.</p>
-<div class="row">
-<label>화분<select id="lp"></select></label>
-<label>곤충<select id="li"><option>꿀벌</option><option>호박벌</option><option>나비</option><option>나방</option><option>꽃등에</option><option>기타</option></select></label>
-<label style="flex:2">메모<input id="lm" maxlength="60" placeholder="예: 오전 10시, 두 마리"></label><label>사진(선택)<input id='lf' type='file' accept='image/*'></label>
-</div>
-<div class="row"><button id="lb">방문 기록하기</button></div>
-<div id="logs"></div></section>
+
 </div>
 
 <div data-tab='wiki'>
@@ -1018,6 +1017,35 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div id="rec"></div>
 <p class='leg'>식물 정보는 수업용 예시 데이터(가정)입니다.</p>
 </section>
+</div>
+
+<div data-tab='diary'>
+<section>
+<h2>화분 일지</h2>
+<p class='sub'>나만 볼 수 있는 기록장이에요. 커뮤니티에 올라가지 않고 다른 회원에게 보이지 않아요.</p>
+<div class='seg' style='margin-top:10px'><button data-dk='i' aria-pressed='true'>🐝 곤충 방문 기록</button><button data-dk='p' aria-pressed='false'>🌱 식물 기록</button></div>
+</section>
+<section id='dI'>
+<h2>곤충 방문 기록</h2>
+<p class="sub">꽃에서 본 곤충을 남기면 내 화분의 효과를 눈으로 확인할 수 있습니다.</p>
+<div class="row">
+<label>화분<select id="lp"></select></label>
+<label>곤충<select id="li"><option>꿀벌</option><option>호박벌</option><option>나비</option><option>나방</option><option>꽃등에</option><option>기타</option></select></label>
+<label style="flex:2">메모<input id="lm" maxlength="200" placeholder="예: 오전 10시, 두 마리"></label><label>사진(선택)<input id='lf' type='file' accept='image/*'></label>
+</div>
+<div class="row"><button id="lb">방문 기록하기</button></div>
+<div id="logs"></div></section>
+<section id='dP' hidden>
+<h2>식물 기록</h2>
+<p class="sub">새싹, 꽃봉오리, 잎 상태처럼 식물이 자라는 모습을 사진과 함께 남겨 보세요.</p>
+<div class="row">
+<label>화분<select id="pp"></select></label>
+<label>날짜<input id="pd" type="date"></label>
+</div>
+<label style="margin-top:8px">메모<textarea id="pm" maxlength="300" rows="3" placeholder="예: 첫 꽃봉오리가 맺혔어요. 잎 끝이 조금 말랐어요."></textarea></label>
+<label style="margin-top:8px">사진(선택)<input id="pf" type="file" accept="image/*"></label>
+<div class="row" style="margin-top:8px"><button id="pb">기록 저장</button></div>
+<div id="plogs"></div></section>
 </div>
 
 <div data-tab='todo'>
@@ -1205,9 +1233,9 @@ school:"<rect x='-1.3' y='-1' width='2.6' height='10' fill='#404D33'/><path d='M
 const ICN=k=>(typeof POBI_ICONS!=='undefined'&&POBI_ICONS[k])||'';
 const img=(k,c='pxi',w)=>`<img class='${c}' src='${ICN(k)}' alt=''${w?` width='${w}' height='${w}'`:''}>`;
 const ico=k=>`<img class='pxi' src='${ICN({bee:'ic_mypin',park:'ic_park',river:'ic_river',school:'ic_school'}[k])}' alt='' style='display:inline-block;width:1.6em;height:1.6em;vertical-align:-.45em'>`;
-let S={pots:[],logs:[],pos:null,pts:[],posts:null,env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{}};
+let S={pots:[],logs:[],plogs:[],pos:null,pts:[],posts:null,env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{}};
 try{const r=localStorage.getItem("pobi");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-['att','spent'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.flags)S.flags={};
+['att','spent','plogs','logs'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});S.logs.forEach((l,i)=>{if(!l.id)l.id=Date.now()-i});if(!S.flags)S.flags={};
 if(S.pos&&S.pos.la==null)S.pos=null; // 예전 개념도 좌표(x,y)는 실제 지도 좌표가 아니라서 비움
 delete S.ch;
 // 서버 연결(pobi-cloud.js)이 있으면 회원 정보와 커뮤니티는 서버에서 불러옴
@@ -1279,7 +1307,7 @@ const gradeIdx=()=>{if(!S.user)return 0;const e=earned(),g=GRADES[skinK()];let i
 // k: 서버(schema.sql의 quest_done 호출)와 같은 이름, how: 어떻게 하면 체크되는지, go: '하러 가기' 버튼이 여는 화면
 const TODO=[
  {k:'water',n:'화분에 물 주기',ic:'ic_water',how:"물 줄 날이 된 화분에서 '물 줬어요' 누르기",go:'pots'},
- {k:'watch',n:'곤충 방문 기록하기',ic:'ic_watch',how:'내 화분에서 곤충 방문 기록 저장하기',go:'pots'},
+ {k:'watch',n:'곤충 방문 기록하기',ic:'ic_watch',how:'화분 일지에서 곤충 방문 기록 저장하기',go:'diary'},
  {k:'comment',n:'이웃 글에 댓글 남기기',ic:'ic_leafchk',how:'커뮤니티 글에 댓글이나 답글 쓰기',go:'comm'}];
 const todoNow=()=>{if(!S.todo||S.todo.date!==today())S.todo={date:today(),done:{},paid:{}};return S.todo};
 const todoLeft=()=>{const t=todoNow();return TODO.filter(x=>!t.done[x.k]).length};
@@ -1438,10 +1466,20 @@ function setVis(v){VIS=v;if(!MAP)return;const c=MAP.getCenter();
  else{[MASK,VC,FLY].forEach(x=>x&&x.remove());MASK=VC=FLY=null;MAP.dragging.enable();MAP.getContainer().classList.remove('vis')}
  renderMap()}
 
+let DK='i';
+function renderDiary(){
+ document.querySelectorAll('[data-dk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dk===DK));
+ $('#dI').hidden=DK!=='i';$('#dP').hidden=DK!=='p';
+ $('#pp').innerHTML=S.pots.map(o=>`<option value="${o.id}">${plant(o.pid).n}</option>`).join('')||`<option value="">화분을 먼저 추가하세요</option>`;
+ if(!$('#pd').value)$('#pd').value=today();$('#pd').max=today();
+ const L=S.plogs.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id);
+ $('#plogs').innerHTML=L.length?`<p class="sub" style="margin-top:12px">식물 기록 ${L.length}개</p>`+L.map(l=>`<div class="dcard"><div class="dh"><div><b>${esc(l.pn)}</b> <span class="sub">${l.date}</span></div><button class="sm ghost" data-pldel="${l.id}">삭제</button></div>${l.memo?`<p>${esc(l.memo)}</p>`:''}${l.img?`<img class='dimg' src='${l.img}' alt='${esc(l.pn)} 기록 사진' loading='lazy'>`:''}</div>`).join(''):
+ `<p class="empty">아직 식물 기록이 없어요. 오늘의 화분 모습을 남겨 보세요.</p>`;
+}
 function renderLogs(){
  const L=S.logs.slice().reverse();
  const kinds=new Set(S.logs.map(l=>l.ins)).size;
- $("#logs").innerHTML=L.length?`<p class="sub" style="margin-top:12px">총 ${L.length}회 방문, ${kinds}종류 곤충</p>`+L.slice(0,20).map(l=>`<div class="item"><div><b>${esc(l.ins)}</b> <span class="tag">${esc(l.pn)}</span><div class="sub">${l.date}${l.memo?", "+esc(l.memo):""}</div></div>${l.img?`<img class='thumb' src='${l.img}' alt='곤충 관찰 사진'>`:''}</div>`).join(""):
+ $("#logs").innerHTML=L.length?`<p class="sub" style="margin-top:12px">총 ${L.length}회 방문, ${kinds}종류 곤충</p>`+L.map(l=>`<div class="dcard"><div class="dh"><div><b>${esc(l.ins)}</b> <span class="tag">${esc(l.pn)}</span> <span class="sub">${l.date}</span></div><button class="sm ghost" data-ildel="${l.id}">삭제</button></div>${l.memo?`<p>${esc(l.memo)}</p>`:''}${l.img?`<img class='dimg' src='${l.img}' alt='곤충 관찰 사진' loading='lazy'>`:''}</div>`).join(""):
  `<p class="empty">아직 기록이 없습니다. 꽃에 곤충이 앉으면 바로 남겨보세요.</p>`;
 }
 
@@ -1549,7 +1587,7 @@ function renderMy(){
 function render(){
  if(!["베란다","옥상","창가","마당"].includes(S.env.space))S.env.space="베란다";if(!["쉬움","보통","어려움","전체"].includes(S.env.lvl))S.env.lvl="쉬움";
  $("#space").value=S.env.space;$("#sun").value=S.env.sun;$("#lvl").value=S.env.lvl;
- renderRec();renderPots();renderBloom();renderMap();renderLogs();renderToday();renderPts();renderFeed();renderWiki();renderMy();renderTodo();renderAtt();renderShop();renderSub();
+ renderRec();renderPots();renderBloom();renderMap();renderLogs();renderToday();renderPts();renderFeed();renderWiki();renderMy();renderTodo();renderAtt();renderShop();renderSub();renderDiary();
 }
 
 const envSync=()=>sync(()=>SB.from('profiles').update({space:S.env.space,floor:S.env.floor||null,sun:S.env.sun,lvl:S.env.lvl}).eq('id',CL.uid));
@@ -1569,6 +1607,9 @@ document.addEventListener("click",e=>{
  if(b=C('.seg [data-wk],.chip[data-wk]')){WK=b.dataset.wk;WF=b.dataset.wn||null;if(WF)WQ='';if(!$('#vHome').hidden&&document.querySelector("[data-tab='wiki']").hidden)go('wiki');renderWiki()}
  if(b=C('[data-sort]')){SORT=b.dataset.sort;renderFeed()}
  if(b=C('[data-mine]')){MINE=b.dataset.mine;renderMy()}
+ if(b=C('[data-dk]')){DK=b.dataset.dk;renderDiary()}
+ if(b=C('[data-ildel]')){if(!confirm('이 곤충 방문 기록을 지울까요?'))return;const id=+b.dataset.ildel;S.logs=S.logs.filter(x=>x.id!==id);save();render();sync(()=>SB.from('insect_logs').delete().eq('id',id))}
+ if(b=C('[data-pldel]')){if(!confirm('이 식물 기록을 지울까요?'))return;const id=+b.dataset.pldel;S.plogs=S.plogs.filter(x=>x.id!==id);save();render();sync(()=>SB.from('plant_logs').delete().eq('id',id))}
  if(b=C('[data-open]')){const id=+b.dataset.open;RE=null;if(OPEN===id)OPEN=null;else{OPEN=id;S.posts.find(x=>x.id===id).views++;save();if(ON())SB.rpc('view_post',{pid:id}).then(()=>{})}renderFeed();renderMy()}
  if(b=C('[data-goto]')){const id=+b.dataset.goto;OPEN=id;RE=null;SORT='new';S.posts.find(x=>x.id===id).views++;save();go('comm');renderFeed();renderMy();const el=$('#po'+id);if(el)el.scrollIntoView({block:'start'})}
  if(t.dataset.like){if(ON()&&needUser('좋아요'))return;const p=S.posts.find(x=>x.id==t.dataset.like);p.liked=!p.liked;p.likes+=p.liked?1:-1;save();renderFeed();renderMy();
@@ -1585,7 +1626,7 @@ document.addEventListener("click",e=>{
 $("#lb").addEventListener("click",async()=>{
  const o=S.pots.find(x=>x.id==$("#lp").value);
  if(!o){$("#lp").focus();return}
- const f=$('#lf').files[0],l={date:today(),pn:plant(o.pid).n,ins:$('#li').value,memo:$('#lm').value.trim()};if(f)l.img=await shrink(f);S.logs.push(l);if(!save()&&l.img){delete l.img;toast('사진이 커서 저장하지 못했어요. 사진 없이 기록했습니다.')}
+ const f=$('#lf').files[0],l={id:Date.now(),date:today(),pn:plant(o.pid).n,ins:$('#li').value,memo:$('#lm').value.trim()};if(f)l.img=await shrink(f);S.logs.push(l);if(!save()&&l.img){delete l.img;toast('사진이 커서 저장하지 못했어요. 사진 없이 기록했습니다.')}
  ptsOnce('log','첫 곤충 방문 기록',100);
  $('#lm').value='';$('#lf').value='';save();render();
  sync(()=>SB.from('insect_logs').insert({user_id:CL.uid,d:l.date,pn:l.pn,ins:l.ins,memo:l.memo.slice(0,200),img:l.img||null}));
@@ -1593,9 +1634,19 @@ $("#lb").addEventListener("click",async()=>{
 });
 $("#reset").addEventListener("click",e=>{const B=e.currentTarget;if(!B.dataset.sure){B.dataset.sure='1';B.textContent='한 번 더 누르면 모두 지워져요';setTimeout(()=>{delete B.dataset.sure;B.textContent='모든 기록 지우기'},3000);return}
  delete B.dataset.sure;B.textContent='모든 기록 지우기';
- if(ON()&&S.user){S.pots=[];S.logs=[];S.pos=null;render();sync(async()=>{await SB.from('pots').delete().eq('user_id',CL.uid);await SB.from('insect_logs').delete().eq('user_id',CL.uid);return SB.from('profiles').update({pos_la:null,pos_ln:null}).eq('id',CL.uid)}).then(()=>toast('화분, 곤충 기록, 화분 위치를 지웠어요. 점수는 그대로예요.'));return}
- S={user:S.user,guest:S.guest,skin:S.skin,pots:[],logs:[],pos:null,pts:[],posts:seed(),env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{}};save();render();toast('모든 기록을 지웠어요')});
-function shrink(f){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,320/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.7))};im.onerror=()=>r(null);im.src=fr.result};fr.onerror=()=>r(null);fr.readAsDataURL(f)})}
+ if(ON()&&S.user){S.pots=[];S.logs=[];S.plogs=[];S.pos=null;render();sync(async()=>{await SB.from('pots').delete().eq('user_id',CL.uid);await SB.from('insect_logs').delete().eq('user_id',CL.uid);await SB.from('plant_logs').delete().eq('user_id',CL.uid);return SB.from('profiles').update({pos_la:null,pos_ln:null}).eq('id',CL.uid)}).then(()=>toast('화분, 화분 일지, 화분 위치를 지웠어요. 점수는 그대로예요.'));return}
+ S={user:S.user,guest:S.guest,skin:S.skin,pots:[],logs:[],plogs:[],pos:null,pts:[],posts:seed(),env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{}};save();render();toast('모든 기록을 지웠어요')});
+function shrink(f,mx=320){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.7))};im.onerror=()=>r(null);im.src=fr.result};fr.onerror=()=>r(null);fr.readAsDataURL(f)})}
+$('#pb').addEventListener('click',async()=>{
+ const o=S.pots.find(x=>x.id==$('#pp').value);if(!o){toast('화분을 먼저 추가해 주세요','find',true);return}
+ const memo=$('#pm').value.trim(),f=$('#pf').files[0];if(!memo&&!f){$('#pm').focus();toast('메모나 사진 중 하나는 남겨 주세요');return}
+ let d=$('#pd').value||today();if(d>today())d=today();
+ const B=$('#pb');B.disabled=true;
+ const l={id:Date.now(),date:d,pot:o.id,pn:plant(o.pid).n,memo:memo.slice(0,300)};if(f)l.img=await shrink(f,640);
+ S.plogs.push(l);if(!save()&&l.img){delete l.img;save();toast('기기 저장 공간이 부족해 사진 없이 저장했어요. 가입하면 사진도 서버에 저장돼요.')}
+ $('#pm').value='';$('#pf').value='';B.disabled=false;render();toast('식물 기록을 남겼어요');
+ sync(()=>SB.from('plant_logs').insert({user_id:CL.uid,d:l.date,pot_id:o.id,pn:l.pn,memo:l.memo,img:l.img||null}));
+});
 const clearPic=()=>{CIMG=null;$('#cf').value='';$('#cpv').hidden=true;$('#cpi').removeAttribute('src')};
 $('#cf').addEventListener('change',async e=>{const f=e.target.files[0];CIMG=f?await shrink(f):null;if(CIMG){$('#cpi').src=CIMG;$('#cpv').hidden=false}else clearPic()});
 $('#cpx').addEventListener('click',clearPic);
@@ -1638,7 +1689,7 @@ $('#fNext2').addEventListener('click',()=>{
 $('#subStop').addEventListener('click',e=>{const B=e.currentTarget;if(!B.dataset.sure){B.dataset.sure='1';B.textContent='한 번 더 누르면 해지돼요';setTimeout(()=>{delete B.dataset.sure;B.textContent='구독 해지'},3000);return}delete B.dataset.sure;B.textContent='구독 해지';S.sub=null;save();render();toast('구독을 해지했어요');sync(()=>SB.from('subscriptions').delete().eq('user_id',CL.uid))});
 document.querySelectorAll('[data-ic]').forEach(e=>{e.innerHTML=img(e.dataset.ic)});
 document.querySelectorAll('[data-logo]').forEach(i=>{i.src=i.dataset.logo==='v'?LOGO_V:LOGO_H});
-const TABS=['home','pots','wiki','comm','my','soon','find','todo','att','shop','sub'],SUBT=['soon','find','todo','att','shop','sub'];let CUR=null,GREET=false,PREV=null,LAST=null;
+const TABS=['home','pots','wiki','comm','my','soon','find','todo','att','shop','sub','diary'],SUBT=['soon','find','todo','att','shop','sub','diary'];let CUR=null,GREET=false,PREV=null,LAST=null;
 const skin=()=>{const k=skinK();document.documentElement.dataset.skin=k;document.querySelectorAll('[data-set-skin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.setSkin===k));
  if(VIS&&MAP){setVis(false);setVis(true)}renderPts();renderCard();renderAtt();renderMap()};
 function route(){let h;try{h=decodeURIComponent(location.hash.slice(1))}catch(e){h=''}h=h.split(':');let v=h[0];const auth=S.user||S.guest,ok=v==='start'||v==='signup'||(v==='login'&&ON())||(TABS.includes(v)&&auth);
@@ -1660,7 +1711,7 @@ $('#goSignup').onclick=()=>go('signup');
 $('#goIn').onclick=()=>go('home');
 $('#goGuest').onclick=()=>{S.guest=true;save();go('home')};
 $('#backStart').onclick=()=>go('start');
-const fresh=()=>({pots:[],logs:[],pos:null,pts:[],posts:ON()?S.posts:seed(),env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{},skin:S.skin});
+const fresh=()=>({pots:[],logs:[],plogs:[],pos:null,pts:[],posts:ON()?S.posts:seed(),env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{},skin:S.skin});
 $('#out').onclick=async()=>{if(ON()&&S.user){await SB.auth.signOut();return}S.user=null;S.guest=false;save();render();go('start')};
 /* ===== 닉네임 바꾸기 ===== */
 const NICK_RE=/^[가-힣A-Za-z0-9_ ]{2,20}$/,NICK_BAN=/관리자|운영자|admin|pobi/i;
