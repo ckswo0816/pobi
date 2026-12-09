@@ -1033,6 +1033,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <label>곤충<select id="li"><option>꿀벌</option><option>호박벌</option><option>나비</option><option>나방</option><option>꽃등에</option><option>기타</option></select></label>
 <label style="flex:2">메모<input id="lm" maxlength="200" placeholder="예: 오전 10시, 두 마리"></label><label>사진(선택)<input id='lf' type='file' accept='image/*'></label>
 </div>
+<div class='note' id='dNoPot1' hidden style='margin:8px 0'>화분을 먼저 추가해 주세요. <button class='sm' data-go='find' style='margin-left:6px'>화분 추가하러 가기</button></div>
 <div class="row"><button id="lb">방문 기록하기</button></div>
 <div id="logs"></div></section>
 <section id='dP' hidden>
@@ -1044,6 +1045,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <label style="margin-top:8px">메모<textarea id="pm" maxlength="300" rows="3" placeholder="예: 첫 꽃봉오리가 맺혔어요. 잎 끝이 조금 말랐어요."></textarea></label>
 <label style="margin-top:8px">사진(선택)<input id="pf" type="file" accept="image/*"></label>
+<div class='note' id='dNoPot2' hidden style='margin:8px 0'>화분을 먼저 추가해 주세요. <button class='sm' data-go='find' style='margin-left:6px'>화분 추가하러 가기</button></div>
 <div class="row" style="margin-top:8px"><button id="pb">기록 저장</button></div>
 <div id="plogs"></div></section>
 </div>
@@ -1375,7 +1377,7 @@ function renderPots(){
   const p=plant(o.pid),d=dueOf(o);
   const t=d<0?`${-d}일 지남`:d===0?"오늘":`${d}일 후`;
   return `<div class="item"><div><b>${p.n}</b><div class="sub">다음 물주기 <span class="due ${d<=0?"late":""}">${t}</span></div></div><div>${d>0?`<button class="sm wdone" disabled title="${t} 다시 누를 수 있어요">물 줬어요</button>`:`<button class="sm" data-water="${o.id}">물 줬어요</button>`} <button class="sm ghost" data-del="${o.id}" aria-label="${p.n} 삭제">삭제</button></div></div>`}).join(""):
-  `<p class="empty">아직 화분이 없습니다. 홈의 ‘식물 찾기’에서 식물을 골라 “내 화분에 추가”를 눌러보세요.</p>`;
+  `<div class="empty"><p style="margin:0 0 10px">아직 추가한 화분이 없어요.<br>화분을 추가해야 물 주기 알림과 '물 줬어요' 버튼이 생겨요.</p><button data-go="find">🌱 화분 추가하러 가기</button></div>`;
  $("#lp").innerHTML=S.pots.map(o=>`<option value="${o.id}">${plant(o.pid).n}</option>`).join("")||`<option value="">화분을 먼저 추가하세요</option>`;
 }
 
@@ -1471,6 +1473,7 @@ function renderDiary(){
  document.querySelectorAll('[data-dk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dk===DK));
  $('#dI').hidden=DK!=='i';$('#dP').hidden=DK!=='p';
  $('#pp').innerHTML=S.pots.map(o=>`<option value="${o.id}">${plant(o.pid).n}</option>`).join('')||`<option value="">화분을 먼저 추가하세요</option>`;
+ const noPot=!S.pots.length;['#dNoPot1','#dNoPot2'].forEach(i=>$(i).hidden=!noPot);$('#lb').disabled=noPot;$('#pb').disabled=noPot;
  if(!$('#pd').value)$('#pd').value=today();$('#pd').max=today();
  const L=S.plogs.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id);
  $('#plogs').innerHTML=L.length?`<p class="sub" style="margin-top:12px">식물 기록 ${L.length}개</p>`+L.map(l=>`<div class="dcard"><div class="dh"><div><b>${esc(l.pn)}</b> <span class="sub">${l.date}</span></div><button class="sm ghost" data-pldel="${l.id}">삭제</button></div>${l.memo?`<p>${esc(l.memo)}</p>`:''}${l.img?`<img class='dimg' src='${l.img}' alt='${esc(l.pn)} 기록 사진' loading='lazy'>`:''}</div>`).join(''):
