@@ -71,6 +71,9 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
 .opt em{text-align:right}
 .perks .item{align-items:flex-start}
+.lockwrap{position:relative}.lockwrap.locked .lockbody{filter:blur(6px);pointer-events:none;user-select:none;max-height:900px;overflow:hidden}
+.lockcover{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-start;justify-content:center;padding-top:120px}.lockcover[hidden]{display:none}
+.lockbox{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;max-width:320px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.12)}.lockbox .row{margin-top:12px}
 .sbadge{image-rendering:auto;margin-left:1px}.tico{width:24px;height:24px;vertical-align:-6px;margin-right:4px}
 .quit h2{font-size:16px}.quit #quitOpen{color:#b42318;border-color:#f1c0bb}button.danger{background:#b42318;border-color:#b42318;color:#fff}button.danger:disabled{opacity:.45}
 .pickf{display:flex;flex-direction:column;gap:4px}.pickf .plab{font-size:13px;color:var(--sub)}.pickbtn{justify-content:space-between;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:400}.pickbtn::after{content:'▾';margin-left:8px;color:var(--sub)}
@@ -1203,6 +1206,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 
 <div data-tab='comm'>
+<div class='lockwrap' id='commWrap'>
+<div class='lockcover' id='commLock' hidden><div class='lockbox'><b>🔒 회원만 볼 수 있어요</b><p class='sub'>로그인하면 이웃의 관찰 기록을 보고 글과 댓글을 남길 수 있어요.</p><div class='row' style='justify-content:center'><button type='button' data-go='login'>로그인</button><button type='button' class='ghost' data-go='signup'>회원가입</button></div></div></div>
+<div class='lockbody'>
 <section>
 <h2>글쓰기</h2>
 <p class='sub'>관찰한 것과 키우는 팁을 나눠보세요. 수업용 데모라 내 글은 이 기기에만 저장되고, 이웃 글은 예시(가정)입니다.</p>
@@ -1217,6 +1223,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div class='seg'><button data-sort='hot'>🔥 인기글</button><button data-sort='new'>🕒 최신글</button></div>
 <div id='feed'></div>
 </section>
+</div>
+</div>
 </div>
 
 <div data-tab='my'>
@@ -1741,6 +1749,7 @@ function renderCard(){
 const pHead=(p,attr,open)=>`<button class='plink' ${attr} aria-expanded='${open}'><span><b>${esc(p.nick)}</b>${aBadge(p)} <span class='tag'>${esc(p.topic)}</span> <span class='sub'>${esc(p.date)}</span></span><span class='ptxt'>${p.img?'📷 ':''}${esc(p.text)}</span><span class='sub'>조회 ${p.views}, 좋아요 ${p.likes}, 댓글 ${cmN(p)}</span></button>`;
 const cAct=c=>!ON()||!c.date?'':c.mine?` <button class='chip' data-cdel='${c.id}'>삭제</button>`:` <button class='chip' data-rep='comment:${c.id}'>신고</button>`;
 function renderFeed(){
+ const lk=!S.user;$('#commWrap').classList.toggle('locked',lk);$('#commLock').hidden=!lk;$('#commWrap .lockbody').inert=lk;
  document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sort===SORT));
  const L=S.posts.slice().sort((a,b)=>SORT==='hot'?(b.likes-a.likes)||(b.views-a.views)||(b.id-a.id):b.id-a.id);
  $('#feed').innerHTML=L.map(p=>{const o=p.id===OPEN;return `<div class='post' id='po${p.id}'>${pHead(p,`data-open='${p.id}'`,o)}${o?`${p.img?`<img class='pimg' src='${p.img}' alt='글에 첨부된 사진'>`:''}<div class='row' style='margin-top:8px'><button class='sm ghost' data-like='${p.id}'>${p.liked?'♥':'♡'} 좋아요 ${p.likes}</button>${ON()?(p.mine?`<button class='sm ghost' data-pdel='${p.id}'>글 삭제</button>`:p.date!=='예시'?`<button class='sm ghost' data-rep='post:${p.id}'>신고</button>`:''):''}${p.hidden?`<span class='tag'>숨김 처리됨</span>`:''}</div>${p.cm.map(c=>`<div class='cmt'><p><b>${esc(c.nick)}</b>${aBadge(c)} ${esc(c.text)} <span class='sub'>${esc(c.date)}</span>${cAct(c)}</p>${c.re.map(r=>`<p class='rep'>└ <b>${esc(r.nick)}</b>${aBadge(r)} ${esc(r.text)} <span class='sub'>${esc(r.date)}</span>${cAct(r)}</p>`).join('')}${RE===c.id?`<div class='row' style='margin-top:6px'><input data-ri='${c.id}' maxlength='60' placeholder='답글' aria-label='답글 입력' style='min-height:36px;flex:1'><button class='sm' data-rs='${c.id}'>답글 달기</button></div>`:`<button class='chip' data-re='${c.id}' style='margin-top:6px'>답글</button>`}</div>`).join('')}<div class='row' style='margin-top:8px'><input data-ci='${p.id}' maxlength='60' placeholder='댓글' aria-label='댓글 입력' style='min-height:36px;flex:1'><button class='sm' data-cm='${p.id}'>댓글 달기</button></div>`:''}</div>`}).join('');
