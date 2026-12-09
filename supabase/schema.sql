@@ -409,6 +409,12 @@ create table if not exists public.subscriptions (
   created_at timestamptz not null default now()
 );
 
+-- 구독 기간(3, 6, 12개월)과 화분 포함 여부 (예전 버전에서 업데이트할 때 칸 추가)
+alter table public.subscriptions add column if not exists term int not null default 3;
+alter table public.subscriptions add column if not exists pot boolean not null default true;
+alter table public.subscriptions drop constraint if exists subscriptions_term_check;
+alter table public.subscriptions add constraint subscriptions_term_check check (term in (3, 6, 12));
+
 create or replace function public.on_subscribe() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -455,10 +461,14 @@ begin
   if not public.is_admin() then
     if tg_op = 'INSERT' then
       new.start := public.kst_today(); new.paid_m := 0; new.active := true;
-      new.price := 15900 + case when new.nut then 2000 else 0 end + case when new.can then 1500 else 0 end;
+      -- 기간별 가격 + 옵션(배송마다): 3개월 12,900(1회) / 6개월 24,000(2회) / 1년 44,000(4회), 배송은 3개월마다
+      new.cyc := 3;
+      new.price := case new.term when 12 then 44000 when 6 then 24000 else 12900 end
+                 + (case when new.nut then 2000 else 0 end + case when new.can then 1500 else 0 end) * (new.term / 3);
     else
       new.start := old.start; new.paid_m := old.paid_m; new.price := old.price;
       new.cyc := old.cyc; new.nut := old.nut; new.can := old.can; new.first := old.first;
+      new.term := old.term; new.pot := old.pot;
     end if;
   end if;
   return new;

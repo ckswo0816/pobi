@@ -1116,22 +1116,24 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>구성</h2>
 <div class='grid'>
 <div class='card'><span class='ic' aria-hidden='true' data-ic='ic_flower'></span><b>계절별 식물 2종</b><span class='sub' id='seasonList'></span></div>
-<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_pot'></span><b>화분 키트</b><span class='sub'>화분, 배양토, 이름표, 관리 안내 카드 (첫 배송에 포함)</span></div>
+<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_pot'></span><b>화분 키트</b><span class='sub'>화분, 배양토, 이름표, 관리 안내 카드 (화분은 포함, 미포함 중 선택)</span></div>
 <div class='card'><span class='ic' aria-hidden='true' data-ic='ic_mypin'></span><b>징검다리 등록</b><span class='sub'>받은 화분을 지도에 올리면 주변 녹지와의 연결을 확인할 수 있어요.</span></div>
 </div>
 </section>
 <section>
-<h2>배송 주기와 옵션</h2>
-<div class='stack' id='cyc'>
-<label class='opt'><input type='radio' name='cyc' value='3'>계절마다 (3개월) <em>1회 15,900원</em></label>
-<label class='opt'><input type='radio' name='cyc' value='2'>격월 (2개월) <em>1회 15,900원</em></label>
-<label class='opt'><input type='radio' name='cyc' value='1'>매월 <em>1회 15,900원</em></label>
+<h2>구독 기간과 옵션</h2>
+<p class='sub'>식물은 계절마다(3개월에 한 번) 보내드려요. 오래 구독할수록 할인돼요.</p>
+<div class='stack' id='term'>
+<label class='opt'><input type='radio' name='term' value='3'><span>3개월 (한 계절)<small class='sub' style='display:block'>배송 1회, 할인 없음</small></span><em>12,900원</em></label>
+<label class='opt'><input type='radio' name='term' value='6'><span>6개월<small class='sub' style='display:block'>배송 2회, 약 7% 할인</small></span><em>24,000원</em></label>
+<label class='opt'><input type='radio' name='term' value='12'><span>1년<small class='sub' style='display:block'>배송 4회, 약 15% 할인</small></span><em>44,000원</em></label>
 </div>
 <div class='stack'>
-<label class='opt'><input type='checkbox' id='oNut'>식물 영양제 추가 <em>+2,000원</em></label>
-<label class='opt'><input type='checkbox' id='oCan'>물뿌리개 추가 <em>+1,500원</em></label>
+<label class='opt'><input type='checkbox' id='oPot'>화분 포함 <em>추가 금액 없음</em></label>
+<label class='opt'><input type='checkbox' id='oNut'>식물 영양제 추가 <em>배송마다 +2,000원</em></label>
+<label class='opt'><input type='checkbox' id='oCan'>물뿌리개 추가 <em>배송마다 +1,500원</em></label>
 </div>
-<div class='total'><span class='sub'>1회 배송 금액 <span id='perYear'></span></span><span class='big' id='price'></span></div>
+<div class='total'><span class='sub'>결제 금액<span id='perYear'></span></span><span class='big' id='price'></span></div>
 <button id='subGo' style='width:100%;margin-top:12px'>구독하기</button>
 <p class='leg'>가격과 구성은 예시(가정)입니다. 수업용 데모라 결제는 진행하지 않아요.</p>
 </section>
@@ -1444,8 +1446,11 @@ function renderShop(){const b=balance();$('#bal').textContent=b.toLocaleString()
 
 /* ===== 식물 구독 ===== */
 const BASE=15900,OPT={nut:2000,can:1500};
-let SF={cyc:3,nut:false,can:false,step:0};
-const perDel=()=>BASE+(SF.nut?OPT.nut:0)+(SF.can?OPT.can:0);
+// 구독 상품: 기간별 가격(배송은 계절마다 3개월에 한 번). schema.sql의 guard_sub()과 같게
+const PLANS={3:{n:'3개월 (한 계절)',price:12900,del:1,off:'할인 없음'},6:{n:'6개월',price:24000,del:2,off:'약 7% 할인'},12:{n:'1년',price:44000,del:4,off:'약 15% 할인'}};
+let SF={term:3,pot:true,nut:false,can:false,step:0};
+const planTotal=(t=SF.term,nut=SF.nut,can=SF.can)=>PLANS[t].price+((nut?OPT.nut:0)+(can?OPT.can:0))*PLANS[t].del;
+const perDel=()=>planTotal();
 const monthsSince=s=>{const a=new Date(s+'T00:00:00'),b=new Date(today()+'T00:00:00');let n=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(b.getDate()<a.getDate())n--;return Math.max(0,n)};
 // 구독 시작 후 지난 달마다 100점 + 기간 보너스 (접속할 때 밀린 달까지 계산)
 function subTick(){if(ON()||!S.sub||!S.user)return;const n=monthsSince(S.sub.start);S.gifts=S.gifts||[];
@@ -1458,14 +1463,15 @@ function stepTo(n){SF.step=n;document.querySelectorAll('[data-step]').forEach(e=
 function renderSub(){
  const ss=['봄','여름','가을'].map((s,i)=>`${s}: ${P.filter(p=>p.m.some(m=>[[3,4,5],[6,7,8],[9,10,11]][i].includes(m))).slice(0,2).map(p=>p.n).join(', ')}`);
  $('#seasonList').textContent=ss.join(' / ');
- document.querySelectorAll('[name=cyc]').forEach(r=>r.checked=+r.value===SF.cyc);$('#oNut').checked=SF.nut;$('#oCan').checked=SF.can;
- $('#price').textContent=won(perDel());$('#perYear').textContent=`,  1년 약 ${won(perDel()*12/SF.cyc)}`;
+ document.querySelectorAll('[name=term]').forEach(r=>r.checked=+r.value===SF.term);$('#oPot').checked=SF.pot;$('#oNut').checked=SF.nut;$('#oCan').checked=SF.can;
+ const pl=PLANS[SF.term];$('#price').textContent=won(planTotal());$('#perYear').textContent=`, ${pl.n}, 배송 ${pl.del}회, 1회당 약 ${won(Math.round(planTotal()/pl.del/10)*10)}`;
  const flowing=SF.step>0;$('#subFlow').hidden=!flowing;$('#subInfo').hidden=flowing||!!S.sub;$('#subMine').hidden=flowing||!S.sub;
  $('#subGo').textContent=S.user?'구독하기':'회원가입하고 구독하기';
  const sm=S.sub?monthsSince(S.sub.start):-1,ti=S.sub?subTierIdx(sm):-1;
  const tiers=SUB_TIERS.map((t,j)=>`<div class='item${j===ti?' cur':''}'><b style='white-space:nowrap'>${t.n}</b><span class='sub' style='text-align:right'>${t.perk}</span></div>`).join('');
  $('#subTiers').innerHTML=tiers;$('#subTiers2').innerHTML=tiers;$('#subNow').textContent=S.sub?`구독 ${sm}개월째예요. 매달 100점이 쌓이고, 구독 기간이 길어질수록 혜택이 커져요.`:'';
- if(S.sub){const s=S.sub;$('#subStat').innerHTML=[['시작일',s.start],['배송 주기',{3:'계절마다 (3개월)',2:'격월 (2개월)',1:'매월'}[s.cyc]],['옵션',[s.nut&&'영양제',s.can&&'물뿌리개'].filter(Boolean).join(', ')||'없음'],['1회 금액',won(s.price)],['다음 배송 예정',nextDel()],['받는 분',`${esc(s.name)}, ${esc(s.phone)}`],['배송지',esc(s.addr)]].map(([a,b])=>`<div class='item'><span class='sub'>${a}</span><span>${b}</span></div>`).join('')}}
+ if(S.sub){const s=S.sub;const tm=PLANS[s.term]?s.term:3,endD=(()=>{const x=new Date(s.start+'T00:00:00');x.setMonth(x.getMonth()+tm);return iso(x)})();
+  $('#subStat').innerHTML=[['시작일',s.start],['구독 기간',`${PLANS[tm].n}, ${endD}까지 (끝나면 같은 조건으로 자동 연장)`],['배송 주기','계절마다 (3개월에 한 번)'],['화분',s.pot===false?'미포함':'포함'],['옵션',[s.nut&&'영양제',s.can&&'물뿌리개'].filter(Boolean).join(', ')||'없음'],['결제 금액',won(s.price)],['다음 배송 예정',nextDel()],['받는 분',`${esc(s.name)}, ${esc(s.phone)}`],['배송지',esc(s.addr)]].map(([a,b])=>`<div class='item'><span class='sub'>${a}</span><span>${b}</span></div>`).join('')}}
 
 /* ===== 식물 찾기 ===== */
 const mbar=m=>`<div class='mbar' aria-label='개화 ${m[0]}~${m[m.length-1]}월'>${Array.from({length:12},(_,i)=>`<i class='${m.includes(i+1)?'b':''}'></i>`).join('')}</div>`;
@@ -1815,7 +1821,8 @@ $('#wq').addEventListener('input',e=>{WQ=e.target.value;WF=null;renderWiki()});
 $('#wqx').addEventListener('click',()=>{WQ='';WF=null;renderWiki();$('#wq').focus()});
 $('#attBack').addEventListener('click',()=>go(PREV&&PREV!=='att'?PREV:'home'));
 // 구독 흐름
-document.querySelectorAll('[name=cyc]').forEach(r=>r.addEventListener('change',()=>{SF.cyc=+r.value;renderSub()}));
+document.querySelectorAll('[name=term]').forEach(r=>r.addEventListener('change',()=>{SF.term=+r.value;renderSub()}));
+$('#oPot').addEventListener('change',e=>{SF.pot=e.target.checked;renderSub()});
 $('#oNut').addEventListener('change',e=>{SF.nut=e.target.checked;renderSub()});
 $('#oCan').addEventListener('change',e=>{SF.can=e.target.checked;renderSub()});
 $('#subGo').addEventListener('click',()=>{if(!S.user){go('signup');return}stepTo(1);renderSub();scrollTo(0,0)});
@@ -1829,9 +1836,9 @@ $('#fNext2').addEventListener('click',()=>{
  ok=setErr('#ePhone',/^01[016789]-\d{3,4}-\d{4}$/.test($('#fPhone').value)?'':'휴대폰 번호를 010-0000-0000 형식으로 입력해 주세요.')&&ok;
  if(!ok)return;
  const ph=$('#fPhone').value,first=addDay(today(),3);
- S.sub={start:today(),first,cyc:SF.cyc,nut:SF.nut,can:SF.can,price:perDel(),addr:[$('#fAddr').value.trim(),$('#fAddr2').value.trim()].filter(Boolean).join(' '),memo:$('#fMemo').value.trim(),name:$('#fName').value.trim(),phone:ph.slice(0,4)+'****'+ph.slice(-5),paidM:0};
+ S.sub={start:today(),first,cyc:3,term:SF.term,pot:SF.pot,nut:SF.nut,can:SF.can,price:planTotal(),addr:[$('#fAddr').value.trim(),$('#fAddr2').value.trim()].filter(Boolean).join(' '),memo:$('#fMemo').value.trim(),name:$('#fName').value.trim(),phone:ph.slice(0,4)+'****'+ph.slice(-5),paidM:0};
  ptsOnce('kit','화분 키트 첫 구독',1000);save();
- sync(()=>SB.from('subscriptions').upsert({user_id:CL.uid,first:S.sub.first,cyc:S.sub.cyc,nut:S.sub.nut,can:S.sub.can,price:S.sub.price,addr:S.sub.addr.slice(0,200),memo:S.sub.memo.slice(0,100),name:S.sub.name.slice(0,30),phone:S.sub.phone}));
+ sync(()=>SB.from('subscriptions').upsert({user_id:CL.uid,first:S.sub.first,cyc:3,term:S.sub.term,pot:S.sub.pot,nut:S.sub.nut,can:S.sub.can,price:S.sub.price,addr:S.sub.addr.slice(0,200),memo:S.sub.memo.slice(0,100),name:S.sub.name.slice(0,30),phone:S.sub.phone}));
  $('#doneMsg').textContent=`첫 배송 예정일은 ${first}(가정)이에요. 결제는 데모라 진행하지 않았어요.`;
  ['#fAddr','#fAddr2','#fMemo','#fName','#fPhone'].forEach(i=>$(i).value='');
  stepTo(3);render();$('#subFlow').hidden=false;
