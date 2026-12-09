@@ -135,6 +135,49 @@ language sql security definer set search_path = public as $$
 $$;
 revoke execute on function public.award(uuid, text, text, int) from public, anon, authenticated;
 
+-- 실물 혜택(쿠폰, 입장권, 굿즈 등) 지급 목록. 운영자가 관리자 페이지에서 발송 상태를 바꿔요
+create table if not exists public.perks (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  key        text not null,
+  name       text not null,
+  status     text not null default '대기' check (status in ('대기','발송','완료','취소')),
+  created_at timestamptz not null default now(),
+  unique (user_id, key)
+);
+create or replace function public.give_perk(uid uuid, k text, nm text) returns void
+language sql security definer set search_path = public as $$
+  insert into public.perks (user_id, key, name) values (uid, k, nm) on conflict (user_id, key) do nothing
+$$;
+revoke execute on function public.give_perk(uuid, text, text) from public, anon, authenticated;
+
+-- 등급 보상: 누적 점수가 기준을 넘으면 한 번만 지급 (사이트 main.js의 GRADE_RULE과 같게)
+--   2,000점(애벌레): 식물 영양제 쿠폰 / 5,000점(일벌·번데기): +500점
+--   10,000점(숫벌·노랑나비): +3,500점 / 25,000점(여왕벌·호랑나비): +5,000점
+create or replace function public.on_ledger() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare e int; bf boolean;
+begin
+  select coalesce(sum(p), 0) into e from public.point_ledger where user_id = new.user_id;
+  select skin = 'butterfly' into bf from public.profiles where id = new.user_id;
+  if e >= 2000 then
+    perform public.give_perk(new.user_id, 'grade:2000', '식물 영양제 쿠폰 (애벌레 등급)');
+  end if;
+  if e >= 5000 then
+    perform public.award(new.user_id, 'grade:5000', case when bf then '번데기' else '일벌' end || ' 등급 달성 보너스', 500);
+  end if;
+  if e >= 10000 then
+    perform public.award(new.user_id, 'grade:10000', case when bf then '노랑나비' else '숫벌' end || ' 등급 달성 보너스', 3500);
+  end if;
+  if e >= 25000 then
+    perform public.award(new.user_id, 'grade:25000', case when bf then '호랑나비' else '여왕벌' end || ' 등급 달성 보너스', 5000);
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_ledger on public.point_ledger;
+create trigger on_ledger after insert on public.point_ledger
+  for each row execute function public.on_ledger();
+
 -- ---------------------------------------------------------------------
 -- 3. 내 화분, 곤충 방문 기록
 -- ---------------------------------------------------------------------
@@ -317,6 +360,7 @@ create or replace function public.on_subscribe() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.award(new.user_id, 'kit', '화분 키트 첫 구독', 1000);
+  perform public.give_perk(new.user_id, 'kitbasic:' || new.start, '기본 화분 키트 (구독 시작)');
   return new;
 end $$;
 drop trigger if exists on_subscribe on public.subscriptions;
@@ -326,14 +370,28 @@ create trigger on_subscribe after insert on public.subscriptions
 -- 구독 시작 후 지난 달마다 300점 (접속할 때 밀린 달까지 계산)
 create or replace function public.sub_tick() returns void
 language plpgsql security definer set search_path = public as $$
-declare s public.subscriptions; n int; i int;
+declare s public.subscriptions; n int; i int; k text;
 begin
   select * into s from public.subscriptions where user_id = auth.uid() and active;
   if not found then return; end if;
   n := (extract(year from age(public.kst_today(), s.start)) * 12 + extract(month from age(public.kst_today(), s.start)))::int;
+  k := s.start::text;
   for i in 1..n loop
-    perform public.award(s.user_id, 'sub:' || s.start || ':' || i, '구독 ' || i || '개월째', 300);
+    perform public.award(s.user_id, 'sub:' || k || ':' || i, '구독 ' || i || '개월째', 300);
+    -- 1년 6개월부터 3개월마다 300점, 2년부터는 500점 추가
+    if i % 3 = 0 and i >= 18 then
+      perform public.award(s.user_id, 'subq:' || k || ':' || i, '구독 ' || i || '개월 보너스', case when i >= 24 then 500 else 300 end);
+    end if;
   end loop;
+  -- 구독 기간 실물 혜택
+  if n >= 6  then perform public.give_perk(s.user_id, 'sub6a:' || k,  '식물원, 수목원 입장권 (구독 6개월)'); end if;
+  if n >= 12 then perform public.give_perk(s.user_id, 'sub12a:' || k, '식물원, 수목원 입장권 (구독 1년)');
+                  perform public.give_perk(s.user_id, 'sub12b:' || k, '배양토 리필팩 (구독 1년)'); end if;
+  if n >= 18 then perform public.give_perk(s.user_id, 'sub18a:' || k, '배양토 리필팩 (구독 1년 6개월)');
+                  perform public.give_perk(s.user_id, 'sub18b:' || k, '미니 삽 (구독 1년 6개월)');
+                  perform public.give_perk(s.user_id, 'sub18c:' || k, '미니 물뿌리개 (구독 1년 6개월)'); end if;
+  if n >= 24 then perform public.give_perk(s.user_id, 'sub24a:' || k, '보너스 씨앗/모종 (구독 2년)');
+                  perform public.give_perk(s.user_id, 'sub24b:' || k, '1회 구독 무료 (구독 2년)'); end if;
   update public.subscriptions set paid_m = greatest(paid_m, n) where user_id = s.user_id;
 end $$;
 
@@ -579,6 +637,7 @@ alter table public.posts         enable row level security;
 alter table public.comments      enable row level security;
 alter table public.post_likes    enable row level security;
 alter table public.reports       enable row level security;
+alter table public.perks         enable row level security;
 
 do $$
 declare r record;
@@ -611,6 +670,10 @@ begin
     execute format('create policy "본인 삭제" on public.%I for delete using (user_id = auth.uid() or public.is_admin())', t);
   end loop;
 end $$;
+
+-- 실물 혜택: 본인 보기, 관리자는 상태 변경
+create policy "혜택 보기" on public.perks for select using (user_id = auth.uid() or public.is_admin());
+create policy "혜택 관리" on public.perks for update using (public.is_admin());
 
 -- 오늘 할 일: 보기만 (체크는 서버가 행동을 보고 자동으로)
 create policy "할 일 보기" on public.todo_logs for select using (user_id = auth.uid() or public.is_admin());

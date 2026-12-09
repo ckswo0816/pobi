@@ -58,6 +58,9 @@ p,li,h1,h2,h3,summary{text-wrap:pretty}
 .menu button{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 4px;font-size:13px;color:var(--ink)}
 [data-set-skin][aria-pressed="true"]{border-color:var(--leaf);color:var(--leaf);font-weight:700}
 .seg{display:flex;gap:8px;margin-bottom:6px}
+.perks .item{align-items:flex-start}
+.perks .item.cur{background:var(--bg);border-radius:8px;padding-left:8px;padding-right:8px;outline:2px solid var(--leaf)}
+.perks .item b{white-space:nowrap}
 .nickrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
 .nickrow b{font-size:18px}
 #privAuth .err:empty,#privPanel .err:empty,#nickForm .err:empty,#pvSub:empty{display:none}
@@ -932,7 +935,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <section class="today" aria-live="polite">
 <h2>내 리워드</h2><div style='display:flex;gap:12px;align-items:center'><span id='hSprite'></span><div style='flex:1'><div class='pts'><span id='pts'>0</span>점</div><p id='pgr' class='sub'></p></div></div><div class='bar'><i id='pbar'></i></div><p id='pnext' class='sub'></p><details class='ledbox' style='margin-top:8px'><summary class='sub' style='cursor:pointer'>세부 내역 보기</summary><div id='led' class='led'></div></details>
 <p class='sub' style='margin-top:8px'>오늘 할 일: <span id='today'></span></p><div class='row' style='margin-top:8px'><button class='sm' data-go='todo' style='background:var(--pollen);color:#16302A'>오늘 할 일 열기</button><button class='sm' data-go='att' style='background:transparent;color:inherit;border:1px solid currentColor'>출석 체크</button></div>
-<details style='margin-top:10px'><summary class='sub' style='cursor:pointer'>적립 기준 보기</summary><p class='sub' style='margin-top:6px'>출석 5점(연속 7일째 +10점, 15일째 +15점, 30일째 +20점), 오늘 할 일 1개 완료 10점, 첫 곤충 방문 기록 100점, 첫 게시글 100점, 첫 댓글 100점, 이후 댓글 1개당 5점, 화분 키트 첫 구독 1,000점, 이후 매달 300점. 점수는 회원만 쌓여요.</p></details>
+<details style='margin-top:10px'><summary class='sub' style='cursor:pointer'>적립 기준 보기</summary><p class='sub' style='margin-top:6px'>출석 5점(연속 7일째 +10점, 15일째 +15점, 30일째 +20점), 오늘 할 일 1개 완료 10점, 첫 곤충 방문 기록 100점, 첫 게시글 100점, 첫 댓글 100점, 이후 댓글 1개당 5점, 화분 키트 첫 구독 1,000점, 이후 매달 300점(구독 1년 6개월부터는 3개월마다 300점, 2년부터는 500점 추가). 등급이 오르면 일벌 500점, 숫벌 3,500점, 여왕벌 5,000점을 추가로 드려요. 점수는 회원만 쌓여요.</p></details>
 </section>
 
 <section>
@@ -1120,6 +1123,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <button id='subGo' style='width:100%;margin-top:12px'>구독하기</button>
 <p class='leg'>가격과 구성은 예시(가정)입니다. 수업용 데모라 결제는 진행하지 않아요.</p>
 </section>
+<section>
+<h2>오래 구독할수록 커지는 혜택</h2>
+<p class='sub'>매달 리워드 300점에 더해, 구독 기간에 따라 아래 혜택을 드려요.</p>
+<div id='subTiers' class='perks'></div>
+</section>
 </div>
 <section id='subFlow' hidden>
 <div class='steps'><span data-st='1'>1 배송지</span><span data-st='2'>2 본인 인증</span><span data-st='3'>3 완료</span></div>
@@ -1145,6 +1153,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <section id='subMine' hidden>
 <h2>내 구독</h2>
 <div id='subStat' class='stack'></div>
+<h3 style='margin:14px 0 4px;font-size:15px'>구독 기간 혜택</h3>
+<p class='sub' id='subNow'></p>
+<div id='subTiers2' class='perks'></div>
 <button class='ghost sm' id='subStop' style='margin-top:12px'>구독 해지</button>
 </section>
 </div>
@@ -1174,6 +1185,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>회원 등급</h2>
 <p class='sub' id='ladderT'></p>
 <div class='ladder' id='ladder'></div>
+<h3 style='margin:14px 0 4px;font-size:15px'>등급별 혜택</h3>
+<div id='perkList' class='perks'></div>
+</section>
+<section id='giftBox' hidden>
+<h2>받을 혜택</h2>
+<p class='sub'>등급과 구독 기간에 따라 받는 실물 혜택이에요. 운영자가 확인 후 보내드려요.</p>
+<div id='giftList'></div>
 </section>
 <section>
 <h2>내 정보</h2>
@@ -1306,7 +1324,7 @@ const earned=()=>S.pts.reduce((a,x)=>a+x.p,0);
 const spent=()=>S.spent.reduce((a,x)=>a+x.cost,0);
 const balance=()=>earned()-spent();
 // 점수는 회원만 쌓임. 적립되면 true
-const addPts=(why,p)=>{if(!S.user){toast('가입하면 점수가 쌓여요, '+why);return false}if(ON()){toast(`+${p.toLocaleString()}점, ${why}`);return true}S.pts.push({date:today(),why,p});toast(`+${p.toLocaleString()}점, ${why}`);return true};
+const addPts=(why,p)=>{if(!S.user){toast('가입하면 점수가 쌓여요, '+why);return false}if(ON()){toast(`+${p.toLocaleString()}점, ${why}`);return true}setTimeout(gradeBonus,0);S.pts.push({date:today(),why,p});toast(`+${p.toLocaleString()}점, ${why}`);return true};
 const ptsOnce=(flag,why,p)=>{if(!S.flags[flag]&&addPts(why,p))S.flags[flag]=1};
 const cmtPts=()=>{if(!S.flags.cmt){if(addPts('첫 댓글 작성',100))S.flags.cmt=1}else addPts('댓글 작성',5)};
 // 서버에 저장한 뒤 내 기록을 다시 불러와 화면을 새로 그림. 성공하면 true
@@ -1330,9 +1348,25 @@ yel:['...K..K...','.YY.KK.YY.','YYYYKKYYYY','YOYYKKYYOY','YYYYKKYYYY','.YYYKKYYY
 swal:['...K..K...','KYK.KK.KYK','YKYKKKKYKY','KYKYKKYKYK','YKYKKKKYKY','.KYUKKUYK.','..KOKKOK..','..KK..KK..','..K....K..','..........']};
 const px=(k,c='')=>`<img class='px ${c}' src='${ICN('rank_'+k)}' alt=''>`;
 // 등급 기준(누적 점수, 가정)
-const GRADES={bee:[{n:'벌집',k:'hive',min:-1},{n:'알',k:'egg',min:0},{n:'애벌레',k:'larva',min:300},{n:'일벌',k:'worker',min:1000},{n:'숫벌',k:'drone',min:2500},{n:'여왕벌',k:'queen',min:5000}],
-butterfly:[{n:'나뭇잎',k:'leaf',min:-1},{n:'알',k:'begg',min:0},{n:'애벌레',k:'cat',min:300},{n:'번데기',k:'pupa',min:1000},{n:'노랑나비',k:'yel',min:2500},{n:'호랑나비',k:'swal',min:5000}]};
+// 등급 규칙: min=승급 기준(누적 점수), perk=혜택, bonus=그 등급에 처음 오르면 주는 추가 점수, gift=실물 혜택
+// 바꿀 때는 schema.sql의 on_ledger()도 같이 바꿔요.
+const GRADE_RULE=[{min:-1,perk:'혜택 없음 (가입하면 알 등급부터)'},{min:0,perk:'커뮤니티 기능 등 사용 가능'},{min:2000,perk:'식물 영양제 쿠폰 제공',gift:'식물 영양제 쿠폰'},
+ {min:5000,perk:'리워드 500점 추가 증정',bonus:500},{min:10000,perk:'리워드 3,500점 추가 증정',bonus:3500},{min:25000,perk:'리워드 5,000점 추가 증정',bonus:5000}];
+const GRADES={bee:[{n:'벌집',k:'hive'},{n:'알',k:'egg'},{n:'애벌레',k:'larva'},{n:'일벌',k:'worker'},{n:'숫벌',k:'drone'},{n:'여왕벌',k:'queen'}],
+butterfly:[{n:'나뭇잎',k:'leaf'},{n:'알',k:'begg'},{n:'애벌레',k:'cat'},{n:'번데기',k:'pupa'},{n:'노랑나비',k:'yel'},{n:'호랑나비',k:'swal'}]};
+Object.values(GRADES).forEach(g=>g.forEach((x,i)=>Object.assign(x,GRADE_RULE[i])));
+// 구독 기간 혜택: m=구독 개월 수(이상), q=그 기간부터 3개월마다 주는 추가 점수. schema.sql의 sub_tick()과 같이 바꿔요.
+const SUB_TIERS=[{m:0,n:'처음 3개월',perk:'기본 화분 키트 제공',gifts:['기본 화분 키트']},
+ {m:6,n:'6개월',perk:'식물원, 수목원 입장권 제공',gifts:['식물원, 수목원 입장권']},
+ {m:12,n:'1년',perk:'식물원, 수목원 입장권 제공, 배양토 리필팩 증정',gifts:['식물원, 수목원 입장권','배양토 리필팩']},
+ {m:18,n:'1년 6개월',perk:'배양토 리필팩, 미니 삽, 미니 물뿌리개 증정, 3개월마다 리워드 300점 추가 적립',gifts:['배양토 리필팩','미니 삽','미니 물뿌리개'],q:300},
+ {m:24,n:'2년 이상',perk:'3개월마다 리워드 500점 추가 적립, 보너스 씨앗/모종 제공, 1회 구독 무료',gifts:['보너스 씨앗/모종','1회 구독 무료'],q:500}];
+const subTierIdx=m=>{let i=0;SUB_TIERS.forEach((t,j)=>{if(m>=t.m)i=j});return i};
 const skinK=()=>S.skin==='butterfly'?'butterfly':'bee';
+// (서버 없는 데모용) 등급에 처음 오르면 보너스 점수와 실물 혜택. 서버 연결 시에는 서버가 처리
+function gradeBonus(){if(ON()||!S.user)return;const e=earned(),g=GRADES[skinK()];
+ g.forEach((x,j)=>{const key='grade'+x.min;if(j<2||e<x.min||S.flags[key])return;S.flags[key]=1;
+  if(x.bonus)addPts(`${x.n} 등급 달성 보너스`,x.bonus);if(x.gift){S.gifts=S.gifts||[];S.gifts.push({date:today(),name:`${x.gift} (${x.n} 등급)`,status:'대기'});toast(`${x.n} 등급 혜택: ${x.gift}`)}});save();render()}
 const gradeIdx=()=>{if(!S.user)return 0;const e=earned(),g=GRADES[skinK()];let i=1;for(let j=1;j<g.length;j++)if(e>=g[j].min)i=j;return i};
 
 /* ===== 오늘 할 일 ===== */
@@ -1375,7 +1409,11 @@ let SF={cyc:3,nut:false,can:false,step:0};
 const perDel=()=>BASE+(SF.nut?OPT.nut:0)+(SF.can?OPT.can:0);
 const monthsSince=s=>{const a=new Date(s+'T00:00:00'),b=new Date(today()+'T00:00:00');let n=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(b.getDate()<a.getDate())n--;return Math.max(0,n)};
 // 구독 시작 후 지난 달마다 300점 (접속할 때 밀린 달까지 계산)
-function subTick(){if(ON()||!S.sub||!S.user)return;const n=monthsSince(S.sub.start);while((S.sub.paidM||0)<n){S.sub.paidM=(S.sub.paidM||0)+1;S.pts.push({date:today(),why:`구독 ${S.sub.paidM}개월째`,p:300})}save()}
+function subTick(){if(ON()||!S.sub||!S.user)return;const n=monthsSince(S.sub.start);S.gifts=S.gifts||[];
+ while((S.sub.paidM||0)<n){const i=S.sub.paidM=(S.sub.paidM||0)+1;S.pts.push({date:today(),why:`구독 ${i}개월째`,p:300});
+  const t=SUB_TIERS[subTierIdx(i)];if(t.q&&i%3===0)S.pts.push({date:today(),why:`구독 ${i}개월 보너스`,p:t.q});
+  SUB_TIERS.forEach(x=>{if(x.m===i)x.gifts.forEach(g=>S.gifts.push({date:today(),name:`${g} (구독 ${x.n})`,status:'대기'}))})}
+ save();gradeBonus()}
 const nextDel=()=>{const s=S.sub;let d=s.first;while(d<today()){const x=new Date(d+'T00:00:00');x.setMonth(x.getMonth()+s.cyc);d=iso(x)}return d};
 function stepTo(n){SF.step=n;document.querySelectorAll('[data-step]').forEach(e=>e.hidden=+e.dataset.step!==n);document.querySelectorAll('[data-st]').forEach(e=>e.classList.toggle('on',+e.dataset.st<=n))}
 function renderSub(){
@@ -1385,6 +1423,9 @@ function renderSub(){
  $('#price').textContent=won(perDel());$('#perYear').textContent=`,  1년 약 ${won(perDel()*12/SF.cyc)}`;
  const flowing=SF.step>0;$('#subFlow').hidden=!flowing;$('#subInfo').hidden=flowing||!!S.sub;$('#subMine').hidden=flowing||!S.sub;
  $('#subGo').textContent=S.user?'구독하기':'회원가입하고 구독하기';
+ const sm=S.sub?monthsSince(S.sub.start):-1,ti=S.sub?subTierIdx(sm):-1;
+ const tiers=SUB_TIERS.map((t,j)=>`<div class='item${j===ti?' cur':''}'><b style='white-space:nowrap'>${t.n}</b><span class='sub' style='text-align:right'>${t.perk}</span></div>`).join('');
+ $('#subTiers').innerHTML=tiers;$('#subTiers2').innerHTML=tiers;$('#subNow').textContent=S.sub?`구독 ${sm}개월째예요. 매달 300점이 쌓이고, 구독 기간이 길어질수록 혜택이 커져요.`:'';
  if(S.sub){const s=S.sub;$('#subStat').innerHTML=[['시작일',s.start],['배송 주기',{3:'계절마다 (3개월)',2:'격월 (2개월)',1:'매월'}[s.cyc]],['옵션',[s.nut&&'영양제',s.can&&'물뿌리개'].filter(Boolean).join(', ')||'없음'],['1회 금액',won(s.price)],['다음 배송 예정',nextDel()],['받는 분',`${esc(s.name)}, ${esc(s.phone)}`],['배송지',esc(s.addr)]].map(([a,b])=>`<div class='item'><span class='sub'>${a}</span><span>${b}</span></div>`).join('')}}
 
 /* ===== 식물 찾기 ===== */
@@ -1533,7 +1574,9 @@ function renderPts(){
 function renderCard(){
  const k=skinK(),g=GRADES[k],i=gradeIdx(),e=earned(),nx=g[i+1];
  $('#pass').innerHTML=`<div class='sprite'>${px(g[i].k,'lg')}</div><div style='flex:1'><span class='sub'>POBI ${k==='bee'?'벌':'나비'} 회원권</span><b class='g'>${g[i].n}</b><span class='sub' style='display:block'>${S.user?esc(S.user.nick):'비회원<br>가입하면 알 등급부터 시작해요'}</span>${S.user?`<div class='bar'><i style='width:${nx?Math.min(100,(e-g[i].min)/(nx.min-g[i].min)*100):100}%'></i></div><span class='sub'>누적 ${e.toLocaleString()}점, 쓸 수 있는 점수 ${balance().toLocaleString()}점</span>`:''}</div>${S.user?'':`<button class='sm pbtn' data-go='signup'>회원가입</button>`}`;
- $('#ladderT').textContent=`누적 점수로 등급이 올라가요(기준은 가정). ${nx&&S.user?`다음 ${nx.n}까지 ${(nx.min-e).toLocaleString()}점`:''}`;
+ $('#ladderT').textContent=`지금까지 모은 누적 점수로 등급이 올라가요. 점수를 써도 등급은 내려가지 않아요. ${nx&&S.user?`다음 ${nx.n}까지 ${(nx.min-e).toLocaleString()}점`:''}`;
+ $('#perkList').innerHTML=g.map((x,j)=>`<div class='item${j===i?' cur':''}'><span><b>${x.n}</b> <span class='sub'>${x.min<0?'비회원':x.min===0?'회원':x.min.toLocaleString()+'점'}</span></span><span class='sub' style='text-align:right'>${x.perk}</span></div>`).join('');
+ const gf=S.gifts||[];$('#giftBox').hidden=!S.user||!gf.length;$('#giftList').innerHTML=gf.slice().reverse().map(x=>`<div class='item'><span>${esc(x.name)}</span><span class='sub'>${esc(x.date)}, ${esc(x.status)}</span></div>`).join('');
  $('#ladder').innerHTML=g.map((x,j)=>`<div class='${j===i?'cur':j>i?'off':''}'>${px(x.k,'sm')}<span>${x.n}</span><span>${x.min<0?'비회원':x.min.toLocaleString()}</span></div>`).join('');
 }
 const pHead=(p,attr,open)=>`<button class='plink' ${attr} aria-expanded='${open}'><span><b>${esc(p.nick)}</b> <span class='tag'>${esc(p.topic)}</span> <span class='sub'>${esc(p.date)}</span></span><span class='ptxt'>${p.img?'📷 ':''}${esc(p.text)}</span><span class='sub'>조회 ${p.views}, 좋아요 ${p.likes}, 댓글 ${cmN(p)}</span></button>`;

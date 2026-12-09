@@ -26,7 +26,7 @@ const CL={
  async pullMine(){
   if(!SB||!CL.uid)return;
   const u=CL.uid;
-  const [pr,po,lg,at,td,le,od,sb,ad,pl]=await Promise.all([
+  const [pr,po,lg,at,td,le,od,sb,ad,pl,pk]=await Promise.all([
    SB.from('profiles').select('*').eq('id',u).maybeSingle(),
    SB.from('pots').select('id,pid,last').eq('user_id',u).order('id'),
    SB.from('insect_logs').select('id,d,pn,ins,memo,img').eq('user_id',u).order('id'),
@@ -36,7 +36,8 @@ const CL={
    SB.from('orders').select('d,item_name,cost,status').eq('user_id',u).order('id'),
    SB.from('subscriptions').select('*').eq('user_id',u).maybeSingle(),
    SB.rpc('is_admin'),
-   SB.from('plant_logs').select('id,d,pot_id,pn,memo,img').eq('user_id',u).order('id')]);
+   SB.from('plant_logs').select('id,d,pot_id,pn,memo,img').eq('user_id',u).order('id'),
+   SB.from('perks').select('name,status,created_at').eq('user_id',u).order('id')]);
   const p=pr.data;if(!p)return;
   const email=(CL.session&&CL.session.user&&CL.session.user.email)||'';
   S.user={id:u,nick:p.nick,email,dong:p.dong||'',loc:p.loc_ok,joined:p.joined,banned:p.banned};
@@ -54,6 +55,7 @@ const CL={
   S.spent=(od.data||[]).filter(o=>o.status!=='취소').map(o=>({date:o.d,item:o.item_name,cost:o.cost,status:o.status}));
   const s=sb.data;S.sub=s&&s.active?{start:s.start,first:s.first,cyc:s.cyc,nut:s.nut,can:s.can,price:s.price,addr:s.addr,memo:s.memo,name:s.name,phone:s.phone,paidM:s.paid_m}:null;
   S.flags={log:keys.has('firstlog')?1:0,post:keys.has('firstpost')?1:0,cmt:keys.has('firstcmt')?1:0,kit:keys.has('kit')?1:0};
+  S.gifts=(pk.data||[]).map(x=>({date:String(x.created_at).slice(0,10),name:x.name,status:x.status}));
   CL.admin=!!ad.data;
  },
  // 커뮤니티 글 목록 (비회원도 읽기 가능)

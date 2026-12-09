@@ -172,7 +172,7 @@ const V={
    $('#view').onclick=null;show('reports')};
  },
  async orders(){
-  const [od,it,sb]=await Promise.all([SB.from('orders').select('*').order('id',{ascending:false}).limit(500),SB.from('shop_items').select('*').order('cost'),SB.from('subscriptions').select('*').order('created_at',{ascending:false})]);
+  const [od,it,sb,pk]=await Promise.all([SB.from('orders').select('*').order('id',{ascending:false}).limit(500),SB.from('shop_items').select('*').order('cost'),SB.from('subscriptions').select('*').order('created_at',{ascending:false}),SB.from('perks').select('*').order('id',{ascending:false}).limit(1000)]);
   if(od.error)throw od.error;
   const {data:us}=await SB.rpc('admin_users');const nick=new Map((us||[]).map(u=>[u.id,u.nick]));
   $('#view').innerHTML=`<section><h2>리워드샵 상품</h2><div class='tw'><table><thead><tr><th>상품</th><th>점수</th><th>재고</th><th>판매</th><th></th></tr></thead><tbody id='ib'>${(it.data||[]).map(x=>`<tr>
@@ -182,6 +182,10 @@ const V={
   <section><h2>교환 내역 ${od.data.length}건</h2><div class='tw'><table><thead><tr><th>날짜</th><th>회원</th><th>상품</th><th>점수</th><th>상태</th></tr></thead><tbody id='ob'>${od.data.map(o=>`<tr>
    <td>${esc(o.d)}</td><td>${esc(nick.get(o.user_id)||'탈퇴')}</td><td>${esc(o.item_name)}</td><td class='n'>${o.cost.toLocaleString()}</td>
    <td><select data-os='${o.id}'>${['접수','발송','완료','취소'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div><p class='sub'>취소하면 쓴 점수가 회원에게 돌아가요.</p></section>
+  <section><h2>보낼 실물 혜택 ${(pk.data||[]).filter(p=>p.status==='대기').length}건 대기</h2><p class='sub'>등급(애벌레 쿠폰)과 구독 기간(입장권, 리필팩, 굿즈 등) 혜택이 자동으로 쌓여요. 보내고 나면 상태를 바꿔 주세요.</p>
+  <div class='tw'><table><thead><tr><th>날짜</th><th>회원</th><th>혜택</th><th>상태</th></tr></thead><tbody id='kb'>${(pk.data||[]).map(p=>`<tr>
+   <td>${dt(p.created_at).slice(0,10)}</td><td>${esc(nick.get(p.user_id)||'탈퇴')}</td><td>${esc(p.name)}</td>
+   <td><select data-ks='${p.id}'>${['대기','발송','완료','취소'].map(x=>`<option ${x===p.status?'selected':''}>${x}</option>`).join('')}</select></td></tr>`).join('')||"<tr><td colspan='4' class='sub'>아직 없어요</td></tr>"}</tbody></table></div></section>
   <section><h2>화분 키트 구독 ${(sb.data||[]).length}건</h2><div class='tw'><table><thead><tr><th>회원</th><th>시작일</th><th>주기</th><th>옵션</th><th>1회 금액</th><th>받는 분</th><th>배송지</th></tr></thead><tbody>${(sb.data||[]).map(s=>`<tr>
    <td>${esc(nick.get(s.user_id)||'')}</td><td>${esc(s.start)}</td><td>${{3:'계절마다',2:'격월',1:'매월'}[s.cyc]}</td><td>${[s.nut&&'영양제',s.can&&'물뿌리개'].filter(Boolean).join(', ')||'없음'}</td>
    <td class='n'>${s.price.toLocaleString()}원</td><td>${esc(s.name)}, ${esc(s.phone)}</td><td class='txt'>${esc(s.addr)} ${esc(s.memo)}</td></tr>`).join('')}</tbody></table></div></section>`;
@@ -190,6 +194,7 @@ const V={
    if(b.dataset.stock){const v=prompt('남은 재고 수 (비우면 제한 없음)','');if(v===null)return;r=await SB.from('shop_items').update({stock:v.trim()===''?null:Math.max(0,parseInt(v,10)||0)}).eq('id',b.dataset.stock)}
    if(b.dataset.act)r=await SB.from('shop_items').update({active:b.dataset.v==='true'}).eq('id',b.dataset.act);
    if(chk(r))toast('바꿨어요');show('orders')};
+  $('#kb').onchange=async e=>{const s=e.target.closest('[data-ks]');if(s&&chk(await SB.from('perks').update({status:s.value}).eq('id',s.dataset.ks)))toast('상태를 바꿨어요')};
   $('#ob').onchange=async e=>{const s=e.target.closest('[data-os]');if(s&&chk(await SB.from('orders').update({status:s.value}).eq('id',s.dataset.os)))toast('상태를 바꿨어요')};
  },
  async export(){
@@ -216,7 +221,7 @@ async function exp(k){
   members:async()=>{const {data,error}=await SB.rpc('admin_users');if(error)throw error;return data},
   point_ledger:()=>all('point_ledger'),orders:()=>all('orders'),pots:()=>all('pots'),reports:()=>all('reports')};
  if(k==='all'){const o={exported_at:new Date().toISOString()};
-  for(const t of ['posts','comments','post_likes','insect_logs','pots','attendance','point_ledger','orders','subscriptions','reports','shop_items'])o[t]=await all(t);
+  for(const t of ['posts','comments','post_likes','insect_logs','pots','attendance','point_ledger','orders','subscriptions','reports','shop_items','perks'])o[t]=await all(t);
   o.members=await get.members();dl(`pobi-archive-${stamp()}.json`,JSON.stringify(o,null,1),'application/json');toast('전체 기록을 내려받았어요');return}
  const rows=await get[k]();if(!rows.length){toast('아직 기록이 없어요');return}
  dl(`pobi-${k}-${stamp()}.csv`,csv(rows),'text/csv;charset=utf-8');toast(`${rows.length}줄을 내려받았어요`);
