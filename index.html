@@ -1217,7 +1217,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div class='lockbody'>
 <section>
 <h2>글쓰기</h2>
-<p class='sub'>관찰한 것과 키우는 팁을 나눠보세요. 수업용 데모라 내 글은 이 기기에만 저장되고, 이웃 글은 예시(가정)입니다.</p>
+<p class='sub'>관찰한 것과 키우는 팁을 나눠보세요.</p>
 <div class='row'><label>글 종류<select id='ct'><option>곤충 방문 기록</option><option>꽃이 폈어요</option><option>관리 일지</option><option>질문</option><option>자유</option></select></label><label style='flex:2'>내용<input id='cm' maxlength='200' placeholder='오늘 본 곤충이나 키우는 팁을 적어보세요'></label></div>
 <div class='row'><label>사진(선택)<input id='cf' type='file' accept='image/*'></label></div>
 <div id='cpv' hidden style='margin-top:10px'><img id='cpi' class='pimg' alt='첨부 사진 미리보기'><button type='button' class='ghost sm' id='cpx' style='margin-top:6px'>사진 빼기</button></div>
@@ -1611,7 +1611,7 @@ function renderRec(){
  const e=S.env,own=new Set(S.pots.map(o=>o.pid)),cov=covered();
  const fl=floorOf(e),RI=regionInfo(),cold=P.filter(p=>!p.old&&coldOut(p)).map(p=>p.n);
  $('#envNow').innerHTML=`내 재배 환경: <b>${esc(e.space)}${hasFloor(e.space)&&e.floor?` ${e.floor}층`:''}</b>${fl?` (${fl>LOWMAX?'고층':'저층'})`:''}, 햇빛 <b>${esc(e.sun)}</b>, 지역 <b>${RI?`${RI.r}</b> <span class='sub'>(${RI.by} 기준)</span>`:`미설정</b> <span class='sub'>(마이페이지에서 동네를 고르면 북부, 남부에 맞춰 추천해요)</span>`}`
-  +(fl&&fl>LOWMAX?'<br><span class="sub">고층은 바람이 세고 나비가 잘 올라오지 않아요. 키 작은 식물과 벌이 찾는 꽃을 앞에 보여줘요.(가정)</span>':fl?'<br><span class="sub">저층은 나비가 잘 찾아와요. 나비가 찾는 꽃과 애벌레 먹이 식물을 앞에 보여줘요.(가정)</span>':'')
+  +(fl&&fl>LOWMAX?'<br><span class="sub">고층은 바람이 세고 나비가 잘 올라오지 않아요. 키 작은 식물과 벌이 찾는 꽃을 앞에 보여줘요.</span>':fl?'<br><span class="sub">저층은 나비가 잘 찾아와요. 나비가 찾는 꽃과 애벌레 먹이 식물을 앞에 보여줘요.(가정)</span>':'')
   +(cold.length?`<br><span class="sub">북부의 겨울이라 추위에 약한 식물(${cold.join(', ')})은 뺐어요.</span>`:'')
   +(RI&&RI.r==='남부'?'<br><span class="sub">남부는 남방부전나비가 많아요. 남방부전나비가 찾는 꽃을 앞에 보여줘요.(가정)</span>':'');
  $('#floorL').hidden=!hasFloor(e.space);$('#floor').value=e.floor||'';
