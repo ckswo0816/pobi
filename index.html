@@ -71,6 +71,15 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
 .opt em{text-align:right}
 .perks .item{align-items:flex-start}
+.pickf{display:flex;flex-direction:column;gap:4px}.pickf .plab{font-size:13px;color:var(--sub)}.pickbtn{justify-content:space-between;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:400}.pickbtn::after{content:'▾';margin-left:8px;color:var(--sub)}
+.sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}.sheet[hidden]{display:none}
+.sheetbox{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 20px}
+.wheels{position:relative;display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
+.wheels::before{content:'';position:absolute;left:0;right:0;top:80px;height:40px;border-radius:10px;background:var(--bg);border:1px solid var(--line);pointer-events:none}
+.wheel{position:relative;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;cursor:grab;touch-action:pan-y;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wheel::-webkit-scrollbar{display:none}.wheel.drag{scroll-snap-type:none;cursor:grabbing}
+.wpad{height:80px}.witem{height:40px;line-height:40px;text-align:center;scroll-snap-align:center;font-size:16px;color:var(--sub);user-select:none}.witem.on{color:var(--ink);font-weight:700}
+.rtags{display:flex;flex-wrap:wrap;gap:4px}.rtag{font-size:12px;padding:1px 8px;border-radius:99px;background:#e6f4ea;color:var(--leaf)}.rtag.warn{background:#fff3e0;color:#b45309}
 .stbl{display:grid;gap:8px}.stbl .srow{display:grid;grid-template-columns:56px 1fr;gap:8px;align-items:start;padding:10px;border-radius:10px;background:var(--bg)}.stbl .srow>b{padding-top:6px}.stbl .chips{display:flex;flex-wrap:wrap;gap:6px}.stbl .host{display:block;font-size:12px;color:var(--leaf);margin:6px 0 2px}
 .card .wgo{margin-top:6px;align-self:flex-start}
 .perks .item.cur{background:var(--bg);border-radius:8px;padding-left:8px;padding-right:8px;outline:2px solid var(--leaf)}
@@ -928,7 +937,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <label>재배 환경<select id='sSpace'><option>베란다</option><option>옥상</option><option>창가</option><option>마당</option></select></label>
 <label id='sFloorL'>층수<input id='sFloor' type='number' min='1' max='99' inputmode='numeric' placeholder='예: 7'><span class='err' id='eFloor'></span></label>
 <label>햇빛<select id='sSun'><option>양지</option><option>반양지</option><option>음지</option></select></label>
-<label>동네(선택)<input id='sDong' maxlength='20' placeholder='예: 관악구'></label>
+<div class='pickf'><span class='plab'>동네(선택)</span><input id='sDong' type='hidden'><button type='button' class='pickbtn' data-pick='sDong'>시/도, 시/군/구 고르기</button></div>
 <label class='chk'><input type='checkbox' id='sTerms'><span>(필수) 서비스 이용약관과 개인정보 수집 및 이용에 동의합니다. (약관 내용은 가정)</span></label><span class='err' id='eTerms'></span>
 <label class='chk'><input type='checkbox' id='sLoc'><span>(선택) 대략적인 위치를 지도에 표시하는 데 동의합니다.</span></label>
 <button id='sGo'>가입 완료</button>
@@ -1248,7 +1257,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div id='privPanel' hidden class='stack privp'>
 <p class='sub'>🔓 개인정보가 열려 있어요. 다른 화면으로 가거나 5분이 지나면 다시 잠겨요.</p>
 <label>이메일<input id='pvMail' type='email' autocomplete='email'></label>
-<label>동네<input id='pvDong' maxlength='20' placeholder='예: 관악구'></label>
+<div class='pickf'><span class='plab'>동네</span><input id='pvDong' type='hidden'><button type='button' class='pickbtn' data-pick='pvDong'>시/도, 시/군/구 고르기</button></div>
 <label class='chk'><input type='checkbox' id='pvLoc'><span>대략적인 위치를 지도에 표시하는 데 동의합니다.</span></label>
 <label class='chk' id='pubL' hidden><input type='checkbox' id='posPub'><span>이웃 지도에 내 화분 위치 공개 (약 100m 단위로 흐리게, 닉네임 없이)</span></label>
 <label>새 비밀번호 (바꿀 때만 입력)<input id='pvPw' type='password' autocomplete='new-password' placeholder='영문+숫자 8자 이상'></label>
@@ -1299,6 +1308,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </main>
 
 <div class='toast' id='toast' role='status' aria-live='polite'></div>
+<div id='pick' class='sheet' hidden role='dialog' aria-modal='true' aria-labelledby='pickT'><div class='sheetbox'>
+<b id='pickT'>동네 고르기</b><p class='sub' style='margin:2px 0 8px'>위아래로 끌어서 고르세요.</p>
+<div class='wheels'><div class='wheel' id='wSido' tabindex='0' aria-label='시/도'></div><div class='wheel' id='wSgg' tabindex='0' aria-label='시/군/구'></div></div>
+<div class='row' style='margin-top:12px'><button type='button' class='ghost' id='pkClr'>선택 안 함</button><button type='button' class='ghost' id='pkNo'>취소</button><button type='button' id='pkOk'>고르기</button></div>
+</div></div>
 <script src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'></script>
 <script src='supabase.js'></script><script src='pobi-cloud.js'></script>
 <script src='pobi-data.js'></script>
@@ -1335,7 +1349,7 @@ const won=n=>n.toLocaleString('ko-KR')+'원';
 const plant=id=>P.find(p=>p.id===id);
 const covered=()=>{const s=new Set();S.pots.forEach(o=>plant(o.pid).m.forEach(m=>s.add(m)));return s};
 S.pots=S.pots.filter(o=>plant(o.pid));
-const hasFloor=v=>v==='베란다'||v==='옥상';
+const hasFloor=v=>v==='베란다'||v==='옥상'||v==='창가';
 const me=()=>S.user?S.user.nick:'나';
 const dueOf=o=>{const d=new Date(o.last);d.setDate(d.getDate()+plant(o.pid).w);return dayDiff(iso(d),today())};
 let tT;const toast=(m,go,one)=>{const t=$('#toast');t.textContent=m;t.classList.toggle('one',!!one);t.onclick=go?()=>{t.classList.remove('show');window.go(go)}:null;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),go?4000:2400)};
@@ -1496,17 +1510,72 @@ function renderSub(){
  if(S.sub){const s=S.sub;const tm=PLANS[s.term]?s.term:3,endD=(()=>{const x=new Date(s.start+'T00:00:00');x.setMonth(x.getMonth()+tm);return iso(x)})();
   $('#subStat').innerHTML=[['시작일',s.start],['구독 기간',`${PLANS[tm].n}, ${endD}까지 (끝나면 같은 조건으로 자동 연장)`],['배송 주기','계절마다 (3개월에 한 번)'],['화분',s.pot===false?'미포함':'포함'],['옵션',[s.nut&&'영양제',s.can&&'물뿌리개'].filter(Boolean).join(', ')||'없음'],['결제 금액',won(s.price)],['다음 배송 예정',nextDel()],['받는 분',`${esc(s.name)}, ${esc(s.phone)}`],['배송지',esc(s.addr)]].map(([a,b])=>`<div class='item'><span class='sub'>${a}</span><span>${b}</span></div>`).join('')}}
 
+/* ===== 동네 고르기 (드래그 휠) ===== */
+const IH=40,PK={t:null};
+const sggOf=v=>String(v||'').trim().split(/\s+/)[1]||'';
+function wFill(el,items,idx){el.innerHTML=`<div class='wpad'></div>${items.map((t,i)=>`<div class='witem' data-i='${i}'>${esc(t)}</div>`).join('')}<div class='wpad'></div>`;el.scrollTop=idx*IH;wMark(el)}
+const wIdx=el=>Math.max(0,Math.min(el.querySelectorAll('.witem').length-1,Math.round(el.scrollTop/IH)));
+function wMark(el){const i=wIdx(el);el.querySelectorAll('.witem').forEach((x,j)=>x.classList.toggle('on',j===i))}
+const pickVal=()=>{const r=RG[wIdx($('#wSido'))],g=r.g[wIdx($('#wSgg'))];return r.g.length===1?r.n:`${r.n} ${g}`};
+function pickLabel(id){const v=$('#'+id).value,b=document.querySelector(`[data-pick='${id}']`);if(b)b.textContent=v||'시/도, 시/군/구 고르기'}
+function openPick(id){PK.t=id;const cur=$('#'+id).value,r=sidoOf(cur)||RG[0],si=RG.indexOf(r),gi=Math.max(0,r.g.indexOf(sggOf(cur)));
+ $('#pick').hidden=false;wFill($('#wSido'),RG.map(x=>x.n),si);PK.si=si;wFill($('#wSgg'),r.g,gi);$('#wSido').focus()}
+const closePick=()=>{$('#pick').hidden=true;const b=document.querySelector(`[data-pick='${PK.t}']`);if(b)b.focus()};
+function wheelInit(el,onSet){let t,drag=null,moved=false;
+ const settle=()=>{clearTimeout(t);t=setTimeout(()=>{wMark(el);onSet&&onSet(wIdx(el))},90)};
+ el.addEventListener('scroll',()=>{wMark(el);settle()});
+ el.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;drag={y:e.clientY,s:el.scrollTop};moved=false;el.classList.add('drag');el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(!drag)return;const d=e.clientY-drag.y;if(Math.abs(d)>3)moved=true;el.scrollTop=drag.s-d});
+ const up=()=>{if(!drag)return;drag=null;el.classList.remove('drag');el.scrollTo({top:wIdx(el)*IH,behavior:'smooth'})};
+ el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ el.addEventListener('click',e=>{const it=e.target.closest('.witem');if(it&&!moved)el.scrollTo({top:+it.dataset.i*IH,behavior:'smooth'})});
+ el.addEventListener('keydown',e=>{const k={ArrowUp:-1,ArrowDown:1}[e.key];if(k){e.preventDefault();el.scrollTo({top:(wIdx(el)+k)*IH,behavior:'smooth'})}})}
+wheelInit($('#wSido'),i=>{if(i!==PK.si){PK.si=i;wFill($('#wSgg'),RG[i].g,0)}});
+wheelInit($('#wSgg'));
+document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>openPick(b.dataset.pick)));
+$('#pkOk').onclick=()=>{$('#'+PK.t).value=pickVal();pickLabel(PK.t);closePick()};
+$('#pkClr').onclick=()=>{$('#'+PK.t).value='';pickLabel(PK.t);closePick()};
+$('#pkNo').onclick=closePick;
+$('#pick').addEventListener('click',e=>{if(e.target.id==='pick')closePick()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pick').hidden)closePick()});
+
 /* ===== 식물 찾기 ===== */
+// 지역: 구독 주소 > 동네 순으로 시/도를 찾아 북부, 남부로 나눔 (주소 원문은 추천에 쓰지 않고 시/도만 봄)
+const RG=typeof POBI_REGION!=='undefined'?POBI_REGION:[];
+const SIDO_AL={서울특별시:'서울',서울시:'서울',인천광역시:'인천',인천시:'인천',경기도:'경기',강원도:'강원',강원특별자치도:'강원',대전광역시:'대전',대전시:'대전',세종특별자치시:'세종',세종시:'세종',충청북도:'충북',충청남도:'충남',부산광역시:'부산',부산시:'부산',대구광역시:'대구',대구시:'대구',울산광역시:'울산',울산시:'울산',광주광역시:'광주',경상북도:'경북',경상남도:'경남',전라북도:'전북',전북특별자치도:'전북',전라남도:'전남',제주특별자치도:'제주',제주도:'제주'};
+function sidoOf(txt){const t=String(txt||'').trim().split(/\s+/).filter(Boolean);if(!t.length)return null;
+ const a=RG.find(r=>r.n===(SIDO_AL[t[0]]||t[0]));if(a)return a;
+ const c=RG.filter(r=>r.g.includes(t[0]));return c.length===1?c[0]:null}
+function regionInfo(){const a=S.sub&&S.sub.addr?sidoOf(S.sub.addr):null;if(a)return {r:a.s?'남부':'북부',by:'구독 주소'};
+ const d=S.user&&S.user.dong?sidoOf(S.user.dong):null;return d?{r:d.s?'남부':'북부',by:'동네'}:null}
+// 추천 점수: 저층(7층 이하, 마당 포함)은 나비, 고층은 벌, 남부는 남방부전나비 식물을 앞으로. 고층의 키 큰 식물은 뒤로
+const LOWMAX=7,winterNow=()=>[12,1,2].includes(new Date().getMonth()+1);
+const insKind=id=>(INS.find(i=>i.id===id)||{}).kind;
+const floorOf=e=>e.space==='마당'?1:hasFloor(e.space)&&e.floor?e.floor:null;
+function recInfo(p){const fl=floorOf(S.env),R=regionInfo(),why=[];let sc=0;
+ const bf=p.ins.some(i=>insKind(i)==='나비'),bee=p.ins.some(i=>insKind(i)==='벌');
+ if(fl&&fl>LOWMAX){if(p.h==='l'){sc-=5;why.push(['warn','키가 커서 바람 주의'])}else if(p.h==='s'){sc+=1;why.push(['ok','키 작아 바람에 강함'])}if(bee){sc+=2;if(!bf)why.push(['ok','벌이 찾는 꽃'])}else{sc-=1}}
+ if(fl&&fl<=LOWMAX&&bf){sc+=2;why.push(['ok',p.ins.includes(4)&&['배추','청경채','케일','루꼴라','냉이','꽃다지'].includes(p.n)?'애벌레 먹이 식물':'나비가 찾는 꽃'])}
+ if(R&&R.r==='남부'&&p.ins.includes(6)){sc+=2;why.push(['ok','남부: 남방부전나비'])}
+ return {sc,why}}
+const coldOut=p=>{const R=regionInfo();return !!R&&R.r==='북부'&&winterNow()&&p.c===0};
+function recList(extra){const e=S.env,cov=covered();
+ return P.filter(p=>!p.old&&p.sun.includes(e.sun)&&!coldOut(p)&&(!extra||extra(p))).map((p,i)=>({p,i,...recInfo(p),fill:p.m.filter(m=>!cov.has(m)).length}))
+  .sort((a,b)=>b.sc-a.sc||b.fill-a.fill||a.i-b.i)}
 const mbar=m=>`<div class='mbar' aria-label='개화 ${m[0]}~${m[m.length-1]}월'>${Array.from({length:12},(_,i)=>`<i class='${m.includes(i+1)?'b':''}'></i>`).join('')}</div>`;
 function renderRec(){
  const e=S.env,own=new Set(S.pots.map(o=>o.pid)),cov=covered();
- $('#envNow').innerHTML=`내 재배 환경: <b>${esc(e.space)}${e.floor?` ${e.floor}층`:''}</b>, 햇빛 <b>${esc(e.sun)}</b>${e.floor>=10?'<br><span class="sub">높은 층은 바람이 강해요. 키가 작은 식물이 더 잘 버텨요.(가정)</span>':''}`;
+ const fl=floorOf(e),RI=regionInfo(),cold=P.filter(p=>!p.old&&coldOut(p)).map(p=>p.n);
+ $('#envNow').innerHTML=`내 재배 환경: <b>${esc(e.space)}${hasFloor(e.space)&&e.floor?` ${e.floor}층`:''}</b>${fl?` (${fl>LOWMAX?'고층':'저층'})`:''}, 햇빛 <b>${esc(e.sun)}</b>, 지역 <b>${RI?`${RI.r}</b> <span class='sub'>(${RI.by} 기준)</span>`:`미설정</b> <span class='sub'>(마이페이지에서 동네를 고르면 북부, 남부에 맞춰 추천해요)</span>`}`
+  +(fl&&fl>LOWMAX?'<br><span class="sub">고층은 바람이 세고 나비가 잘 올라오지 않아요. 키 작은 식물과 벌이 찾는 꽃을 앞에 보여줘요.(가정)</span>':fl?'<br><span class="sub">저층은 나비가 잘 찾아와요. 나비가 찾는 꽃과 애벌레 먹이 식물을 앞에 보여줘요.(가정)</span>':'')
+  +(cold.length?`<br><span class="sub">북부의 겨울이라 추위에 약한 식물(${cold.join(', ')})은 뺐어요.</span>`:'')
+  +(RI&&RI.r==='남부'?'<br><span class="sub">남부는 남방부전나비가 많아요. 남방부전나비가 찾는 꽃을 앞에 보여줘요.(가정)</span>':'');
  $('#floorL').hidden=!hasFloor(e.space);$('#floor').value=e.floor||'';
- const list=P.filter(p=>!p.old&&p.sun.includes(e.sun)&&(e.lvl==="전체"||p.lvl===e.lvl));
- $("#rec").innerHTML=list.length?`<div class='grid'>`+list.map(p=>{
-  const fill=p.m.filter(m=>!cov.has(m)).length,ins=p.ins.map(id=>INS.find(i=>i.id===id));
+ const L=recList(p=>e.lvl==="전체"||p.lvl===e.lvl);
+ $("#rec").innerHTML=L.length?`<div class='grid'>`+L.map(({p,why,fill})=>{
+  const ins=p.ins.map(id=>INS.find(i=>i.id===id));
   const ph=POBI_ENC.photos[p.n];
-  return `<div class='card'>${ph?`<img class='cimg' loading='lazy' src='${phSrc(p.n,ph[0])}' alt='${p.n} 사진' onerror="this.remove()"><small class='cite'>📷 ${esc(ph[1]||'위키미디어 공용')}, ${ph[2]}</small>`:''}<b style='font-size:18px'>${p.n}</b><span><span class='tag'>${p.lvl}</span> <span class='tag'>${p.sun.join(', ')}</span></span>${mbar(p.m)}<span class='sub'>${p.m[0]}~${p.m[p.m.length-1]}월 개화, 물주기 ${p.w}일마다</span>${own.has(p.id)?'':fill?`<span class='sub' style='color:var(--leaf)'>비어 있는 ${fill}개월을 채워요</span>`:''}<div class='chips'>${ins.map(x=>kindOf(x.n)?`<button class='chip go' data-wk='${kindOf(x.n)}' data-wn='${x.n}'>${x.n}</button>`:`<span class='tag'>${x.n}</span>`).join('')}</div>${kindOf(p.n)?`<button class='chip go' data-wk='p' data-wn='${p.n}' style='justify-self:start'>📖 백과사전에서 보기</button>`:''}<button class="sm${canAddPot()||own.has(p.id)?'':' ghost'}" data-add="${p.id}" ${own.has(p.id)?'disabled':''}>${own.has(p.id)?'이미 내 화분':canAddPot()?'내 화분에 추가':'구독하면 추가할 수 있어요'}</button></div>`}).join("")+`</div>`:
+  return `<div class='card'>${ph?`<img class='cimg' loading='lazy' src='${phSrc(p.n,ph[0])}' alt='${p.n} 사진' onerror="this.remove()"><small class='cite'>📷 ${esc(ph[1]||'위키미디어 공용')}, ${ph[2]}</small>`:''}<b style='font-size:18px'>${p.n}</b>${why.length?`<span class='rtags'>${why.map(([k,t])=>`<span class='rtag ${k}'>${t}</span>`).join('')}</span>`:''}<span><span class='tag'>${p.lvl}</span> <span class='tag'>${p.sun.join(', ')}</span></span>${mbar(p.m)}<span class='sub'>${p.m[0]}~${p.m[p.m.length-1]}월 개화, 물주기 ${p.w}일마다</span>${own.has(p.id)?'':fill?`<span class='sub' style='color:var(--leaf)'>비어 있는 ${fill}개월을 채워요</span>`:''}<div class='chips'>${ins.map(x=>kindOf(x.n)?`<button class='chip go' data-wk='${kindOf(x.n)}' data-wn='${x.n}'>${x.n}</button>`:`<span class='tag'>${x.n}</span>`).join('')}</div>${kindOf(p.n)?`<button class='chip go' data-wk='p' data-wn='${p.n}' style='justify-self:start'>📖 백과사전에서 보기</button>`:''}<button class="sm${canAddPot()||own.has(p.id)?'':' ghost'}" data-add="${p.id}" ${own.has(p.id)?'disabled':''}>${own.has(p.id)?'이미 내 화분':canAddPot()?'내 화분에 추가':'구독하면 추가할 수 있어요'}</button></div>`}).join("")+`</div>`:
   `<p class="empty">조건에 맞는 식물이 없습니다. 관리 난이도를 ‘상관없음’으로 바꾸거나 햇빛 조건을 바꿔보세요.</p>`;
 }
 // 화분 추가는 화분 키트 구독 회원만. 새 화분은 바로 첫 물을 줄 수 있게 '오늘 물 줄 날'로 시작
@@ -1534,7 +1603,7 @@ function renderBloom(){
  const gaps=[...Array(12)].map((_,i)=>i+1).filter(m=>!cov.has(m));
  if(!S.pots.length){$("#bloomNote").textContent="화분을 추가하면 개화 시기가 여기에 표시됩니다.";return}
  const own=new Set(S.pots.map(o=>o.pid));
- const best=P.filter(p=>!p.old&&!own.has(p.id)&&p.sun.includes(S.env.sun)).map(p=>({p,k:p.m.filter(m=>gaps.includes(m)).length})).sort((a,b)=>b.k-a.k)[0];
+ const best=recList(p=>!own.has(p.id)).map(o=>({...o,k:o.p.m.filter(m=>gaps.includes(m)).length})).sort((a,b)=>b.k-a.k||b.sc-a.sc)[0];
  let msg=gaps.length?`꽃이 없는 달: ${gaps.join(", ")}월. `:"1년 내내 꽃이 이어집니다.";
  if(gaps.length&&best&&best.k>0)msg+=`${best.p.n}을(를) 더하면 ${best.k}개월을 채울 수 있어요.`;
  else if(gaps.length)msg+="현재 예시 데이터에는 이 달을 채울 식물이 없습니다.";
@@ -1926,7 +1995,7 @@ const pwHash=async p=>{try{const b=await crypto.subtle.digest('SHA-256',new Text
 let PRIV_T=null;
 function privLock(){clearTimeout(PRIV_T);$('#privPanel').hidden=true;$('#privAuth').hidden=true;$('#privOpen').hidden=false;$('#privPw').value='';$('#pvPw').value='';setErr('#ePriv','');setErr('#ePv','')}
 function privShow(){$('#privAuth').hidden=true;$('#privOpen').hidden=true;$('#privPanel').hidden=false;
- $('#pvMail').value=S.user.email||'';$('#pvDong').value=S.user.dong||'';$('#pvLoc').checked=!!S.user.loc;
+ $('#pvMail').value=S.user.email||'';$('#pvDong').value=S.user.dong||'';pickLabel('pvDong');$('#pvLoc').checked=!!S.user.loc;
  $('#pvSub').innerHTML=S.sub?`화분 키트 배송 정보: ${esc(S.sub.name)}, ${esc(S.sub.phone)}, ${esc(S.sub.addr)} <button class='ghost sm' data-go='sub'>구독 관리</button>`:'';
  clearTimeout(PRIV_T);PRIV_T=setTimeout(()=>{privLock();toast('개인정보 화면을 다시 잠갔어요')},5*60*1000)}
 $('#privOpen').onclick=()=>{$('#privAuth').hidden=false;$('#privOpen').hidden=true;$('#privPw').focus()};
