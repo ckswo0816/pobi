@@ -58,6 +58,7 @@ p,li,h1,h2,h3,summary{text-wrap:pretty}
 .menu button{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 4px;font-size:13px;color:var(--ink)}
 [data-set-skin][aria-pressed="true"]{border-color:var(--leaf);color:var(--leaf);font-weight:700}
 .seg{display:flex;gap:8px;margin-bottom:6px}
+details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--ink);padding:6px 0}
 .perks .item{align-items:flex-start}
 .perks .item.cur{background:var(--bg);border-radius:8px;padding-left:8px;padding-right:8px;outline:2px solid var(--leaf)}
 .perks .item b{white-space:nowrap}
@@ -1185,8 +1186,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>회원 등급</h2>
 <p class='sub' id='ladderT'></p>
 <div class='ladder' id='ladder'></div>
-<h3 style='margin:14px 0 4px;font-size:15px'>등급별 혜택</h3>
-<div id='perkList' class='perks'></div>
+<details class='fold' style='margin-top:14px'><summary>등급별 혜택 보기</summary>
+<div id='perkList' class='perks' style='margin-top:6px'></div>
+</details>
 </section>
 <section id='giftBox' hidden>
 <h2>받을 혜택</h2>
