@@ -68,6 +68,8 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .today .rules .item b{color:var(--pollen)}
 .today details.fold>summary{color:inherit}
 :not(.today)>details .rules .item b{color:var(--leaf)}
+.opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
+.opt em{text-align:right}
 .perks .item{align-items:flex-start}
 .perks .item.cur{background:var(--bg);border-radius:8px;padding-left:8px;padding-right:8px;outline:2px solid var(--leaf)}
 .perks .item b{white-space:nowrap}
@@ -1124,9 +1126,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>구독 기간과 옵션</h2>
 <p class='sub'>식물은 계절마다(3개월에 한 번) 보내드려요. 오래 구독할수록 할인돼요.</p>
 <div class='stack' id='term'>
-<label class='opt'><input type='radio' name='term' value='3'><span>3개월 (한 계절)<small class='sub' style='display:block'>배송 1회, 할인 없음</small></span><em>12,900원</em></label>
-<label class='opt'><input type='radio' name='term' value='6'><span>6개월<small class='sub' style='display:block'>배송 2회, 약 7% 할인</small></span><em>24,000원</em></label>
-<label class='opt'><input type='radio' name='term' value='12'><span>1년<small class='sub' style='display:block'>배송 4회, 약 15% 할인</small></span><em>44,000원</em></label>
+<label class='opt'><input type='radio' name='term' value='3'><span>3개월 (한 계절)<small class='sub' style='display:block'>배송 1회, 할인 없음</small></span><em>12,900원<small class='mo'>월 4,300원</small></em></label>
+<label class='opt'><input type='radio' name='term' value='6'><span>6개월<small class='sub' style='display:block'>배송 2회, 약 7% 할인</small></span><em>24,000원<small class='mo'>월 4,000원</small></em></label>
+<label class='opt'><input type='radio' name='term' value='12'><span>1년<small class='sub' style='display:block'>배송 4회, 약 15% 할인</small></span><em>44,000원<small class='mo'>월 약 3,667원</small></em></label>
 </div>
 <div class='stack'>
 <label class='opt'><input type='checkbox' id='oPot'>화분 포함 <em>추가 금액 없음</em></label>
@@ -1464,7 +1466,7 @@ function renderSub(){
  const ss=['봄','여름','가을'].map((s,i)=>`${s}: ${P.filter(p=>p.m.some(m=>[[3,4,5],[6,7,8],[9,10,11]][i].includes(m))).slice(0,2).map(p=>p.n).join(', ')}`);
  $('#seasonList').textContent=ss.join(' / ');
  document.querySelectorAll('[name=term]').forEach(r=>r.checked=+r.value===SF.term);$('#oPot').checked=SF.pot;$('#oNut').checked=SF.nut;$('#oCan').checked=SF.can;
- const pl=PLANS[SF.term];$('#price').textContent=won(planTotal());$('#perYear').textContent=`, ${pl.n}, 배송 ${pl.del}회, 1회당 약 ${won(Math.round(planTotal()/pl.del/10)*10)}`;
+ const pl=PLANS[SF.term];$('#price').textContent=won(planTotal());const mo=planTotal()/SF.term;$('#perYear').textContent=`, ${pl.n}, 배송 ${pl.del}회, 월 ${Number.isInteger(mo)?'':'약 '}${won(Math.round(mo))}`;
  const flowing=SF.step>0;$('#subFlow').hidden=!flowing;$('#subInfo').hidden=flowing||!!S.sub;$('#subMine').hidden=flowing||!S.sub;
  $('#subGo').textContent=S.user?'구독하기':'회원가입하고 구독하기';
  const sm=S.sub?monthsSince(S.sub.start):-1,ti=S.sub?subTierIdx(sm):-1;
