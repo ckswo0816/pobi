@@ -71,6 +71,8 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
 .opt em{text-align:right}
 .perks .item{align-items:flex-start}
+.stbl{display:grid;gap:8px}.stbl .srow{display:grid;grid-template-columns:56px 1fr;gap:8px;align-items:start;padding:10px;border-radius:10px;background:var(--bg)}.stbl .srow>b{padding-top:6px}.stbl .chips{display:flex;flex-wrap:wrap;gap:6px}.stbl .host{display:block;font-size:12px;color:var(--leaf);margin:6px 0 2px}
+.card .wgo{margin-top:6px;align-self:flex-start}
 .perks .item.cur{background:var(--bg);border-radius:8px;padding-left:8px;padding-right:8px;outline:2px solid var(--leaf)}
 .perks .item b{white-space:nowrap}
 .nickrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
@@ -1114,12 +1116,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <p>꽃이 피는 시기가 이어지도록 고른 자생 식물과 화분 키트를 계절에 맞춰 보내드려요.</p>
 </section>
 <section>
-<h2>구성</h2>
+<h2>계절별 키트 구성</h2>
+<p class='sub'>봄, 여름, 가을, 겨울 키트 모두 아래 구성으로 보내드려요.</p>
 <div class='grid'>
-<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_flower'></span><b>계절별 식물 2종</b><span class='sub' id='seasonList'></span></div>
-<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_pot'></span><b>화분 키트</b><span class='sub'>화분, 배양토, 이름표, 관리 안내 카드 (화분은 포함, 미포함 중 선택)</span></div>
+<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_flower'></span><b>계절 식물 모종</b><span class='sub'>그 계절에 꽃이 피거나 애벌레 먹이가 되는 식물</span></div>
+<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_pot'></span><b>배양토</b><span class='sub'>화분은 포함, 미포함 중 선택</span></div>
+<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_leafchk'></span><b>식물 이름표</b><span class='sub'>화분에 꽂아 두는 이름표</span></div>
+<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_watch'></span><b>수분곤충 관찰 카드</b><span class='sub'>찾아온 벌과 나비를 알아보는 카드</span></div>
+<div class='card'><span class='ic' aria-hidden='true' data-ic='ic_diary'></span><b>식물 생장 기록지</b><span class='sub'>키, 잎, 꽃을 적어 두는 기록지</span></div>
 <div class='card'><span class='ic' aria-hidden='true' data-ic='ic_mypin'></span><b>징검다리 등록</b><span class='sub'>받은 화분을 지도에 올리면 주변 녹지와의 연결을 확인할 수 있어요.</span></div>
 </div>
+</section>
+<section>
+<h2>계절별 추천 식물</h2>
+<p class='sub'>식물 이름을 누르면 백과사전에서 자세히 볼 수 있어요. 키트에는 이 중 일부가 들어가요.</p>
+<div id='seasonTbl' class='stbl'></div>
 </section>
 <section>
 <h2>구독 기간과 옵션</h2>
@@ -1461,9 +1472,10 @@ function subTick(){if(ON()||!S.sub||!S.user)return;const n=monthsSince(S.sub.sta
  save();gradeBonus()}
 const nextDel=()=>{const s=S.sub;let d=s.first;while(d<today()){const x=new Date(d+'T00:00:00');x.setMonth(x.getMonth()+s.cyc);d=iso(x)}return d};
 function stepTo(n){SF.step=n;document.querySelectorAll('[data-step]').forEach(e=>e.hidden=+e.dataset.step!==n);document.querySelectorAll('[data-st]').forEach(e=>e.classList.toggle('on',+e.dataset.st<=n))}
+const SEASON_KIT=[['봄',['제비꽃','패랭이꽃','민들레','벌노랑이','질경이']],['여름',['배초향','벌개미취','톱풀','산국','원추리']],['가을',['구절초','쑥부쟁이','산국','벌개미취','감국'],['배추','상추']],['겨울',['제비꽃','냉이','꽃다지','배초향','패랭이꽃'],['케일','루꼴라']]];
+const wchip=n=>EP.some(p=>p.n===n)?`<button class='chip go' data-wk='p' data-wn='${esc(n)}' title='백과사전에서 보기'>${esc(n)}</button>`:`<span class='chip'>${esc(n)}</span>`;
 function renderSub(){
- const ss=['봄','여름','가을'].map((s,i)=>`${s}: ${P.filter(p=>p.m.some(m=>[[3,4,5],[6,7,8],[9,10,11]][i].includes(m))).slice(0,2).map(p=>p.n).join(', ')}`);
- $('#seasonList').textContent=ss.join(' / ');
+ $('#seasonTbl').innerHTML=SEASON_KIT.map(([s,a,h])=>`<div class='srow'><b>${s}</b><div><div class='chips'>${a.map(wchip).join('')}</div>${h?`<span class='host'>기주식물 (애벌레 먹이)</span><div class='chips'>${h.map(wchip).join('')}</div>`:''}</div></div>`).join('');
  document.querySelectorAll('[name=term]').forEach(r=>r.checked=+r.value===SF.term);$('#oPot').checked=SF.pot;$('#oNut').checked=SF.nut;$('#oCan').checked=SF.can;
  const pl=PLANS[SF.term];$('#price').textContent=won(planTotal());const mo=planTotal()/SF.term;$('#perYear').textContent=`, ${pl.n}, 배송 ${pl.del}회, 월 ${Number.isInteger(mo)?'':'약 '}${won(Math.round(mo))}`;
  const flowing=SF.step>0;$('#subFlow').hidden=!flowing;$('#subInfo').hidden=flowing||!!S.sub;$('#subMine').hidden=flowing||!S.sub;
@@ -1484,7 +1496,7 @@ function renderRec(){
  $("#rec").innerHTML=list.length?`<div class='grid'>`+list.map(p=>{
   const fill=p.m.filter(m=>!cov.has(m)).length,ins=p.ins.map(id=>INS.find(i=>i.id===id));
   const ph=POBI_ENC.photos[p.n];
-  return `<div class='card'>${ph?`<img class='cimg' loading='lazy' src='${phSrc(p.n,ph[0])}' alt='${p.n} 사진' onerror="this.remove()"><small class='cite'>📷 ${esc(ph[1]||'위키미디어 공용')}, ${ph[2]}</small>`:''}<b style='font-size:18px'>${p.n}</b><span><span class='tag'>${p.lvl}</span> <span class='tag'>${p.sun.join(', ')}</span></span>${mbar(p.m)}<span class='sub'>${p.m[0]}~${p.m[p.m.length-1]}월 개화, 물주기 ${p.w}일마다</span>${own.has(p.id)?'':fill?`<span class='sub' style='color:var(--leaf)'>비어 있는 ${fill}개월을 채워요</span>`:''}<div class='chips'>${ins.map(x=>kindOf(x.n)?`<button class='chip go' data-wk='${kindOf(x.n)}' data-wn='${x.n}'>${x.n}</button>`:`<span class='tag'>${x.n}</span>`).join('')}</div>${kindOf(p.n)?`<button class='chip go' data-wk='p' data-wn='${p.n}' style='justify-self:start'>백과사전에서 보기</button>`:''}<button class="sm${canAddPot()||own.has(p.id)?'':' ghost'}" data-add="${p.id}" ${own.has(p.id)?'disabled':''}>${own.has(p.id)?'이미 내 화분':canAddPot()?'내 화분에 추가':'구독하면 추가할 수 있어요'}</button></div>`}).join("")+`</div>`:
+  return `<div class='card'>${ph?`<img class='cimg' loading='lazy' src='${phSrc(p.n,ph[0])}' alt='${p.n} 사진' onerror="this.remove()"><small class='cite'>📷 ${esc(ph[1]||'위키미디어 공용')}, ${ph[2]}</small>`:''}<b style='font-size:18px'>${p.n}</b><span><span class='tag'>${p.lvl}</span> <span class='tag'>${p.sun.join(', ')}</span></span>${mbar(p.m)}<span class='sub'>${p.m[0]}~${p.m[p.m.length-1]}월 개화, 물주기 ${p.w}일마다</span>${own.has(p.id)?'':fill?`<span class='sub' style='color:var(--leaf)'>비어 있는 ${fill}개월을 채워요</span>`:''}<div class='chips'>${ins.map(x=>kindOf(x.n)?`<button class='chip go' data-wk='${kindOf(x.n)}' data-wn='${x.n}'>${x.n}</button>`:`<span class='tag'>${x.n}</span>`).join('')}</div>${kindOf(p.n)?`<button class='chip go' data-wk='p' data-wn='${p.n}' style='justify-self:start'>📖 백과사전에서 보기</button>`:''}<button class="sm${canAddPot()||own.has(p.id)?'':' ghost'}" data-add="${p.id}" ${own.has(p.id)?'disabled':''}>${own.has(p.id)?'이미 내 화분':canAddPot()?'내 화분에 추가':'구독하면 추가할 수 있어요'}</button></div>`}).join("")+`</div>`:
   `<p class="empty">조건에 맞는 식물이 없습니다. 관리 난이도를 ‘상관없음’으로 바꾸거나 햇빛 조건을 바꿔보세요.</p>`;
 }
 // 화분 추가는 화분 키트 구독 회원만. 새 화분은 바로 첫 물을 줄 수 있게 '오늘 물 줄 날'로 시작
@@ -1662,7 +1674,7 @@ function photo(n,alt){const ph=POBI_ENC.photos[base(n)];
  if(!ph){const ex=(POBI_ENC.extLinks||{})[base(n)];return `<div class='ph'><div class='noimg'>자유롭게 쓸 수 있는<br>사진이 없어요</div>${ex?`<a class='ext' href='${ex[1]}' target='_blank' rel='noopener'>🔗 ${esc(ex[0])}에서 사진 보기</a>`:''}</div>`}
  const [p,a,l,r]=ph;
  return `<div class='ph'><a href='${phPage(p)}' target='_blank' rel='noopener'><img loading='lazy' src='${phSrc(base(n),p)}' alt='${esc(alt)}' onerror="this.outerHTML='<div class=noimg>사진을 불러오지 못했어요</div>'"></a>${r?`<span class='repn'>대표 사진(${esc(r)})</span>`:''}<small>📷 <a href='${phPage(p)}' target='_blank' rel='noopener'>${esc(a||'작가 표기는 원본 참고')}</a>, ${esc(l)}</small></div>`}
-const isBf=t=>/나비/.test(t),isBee=t=>/벌/.test(t);
+const isBf=t=>/나비/.test(t),isBee=t=>/벌/.test(t.replace(/애벌레/g,''));
 function entPlant(p){const ins=split(p.ins),both=ins.some(isBf)&&ins.some(isBee);
  return `<div class='ent' data-key='p:${esc(p.n)}'>${photo(p.n,p.n+' 사진')}<div><h3>${esc(p.n)}${both?`<span class='badge'>🦋🐝 함께 찾는 꽃</span>`:''}${p.o.startsWith('자생')?`<span class='badge nat'>🌿 자생종</span>`:''}</h3>
  <div class='kv'><b>구분</b>${esc(p.o)}</div>${feat(p)}<div class='kv'><b>개화</b>${val(p.bl.replace(/^개화\s+/,''))}</div><div class='kv'><b>찾는 곤충</b>${toks(p.ins)}</div>${cite(p.s)}</div></div>`}
