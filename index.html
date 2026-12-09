@@ -71,6 +71,7 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
 .opt em{text-align:right}
 .perks .item{align-items:flex-start}
+.mysub{display:flex;align-items:center;gap:10px;margin-bottom:8px}.mysubic{width:44px;height:44px}
 .lockwrap{position:relative}.lockwrap.locked .lockbody{filter:blur(6px);pointer-events:none;user-select:none;max-height:900px;overflow:hidden}
 .lockcover{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-start;justify-content:center;padding-top:120px}.lockcover[hidden]{display:none}
 .lockbox{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;max-width:320px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.12)}.lockbox .row{margin-top:12px}
@@ -1147,9 +1148,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 </section>
 <section>
-<h2>계절별 추천 식물</h2>
-<p class='sub'>식물 이름을 누르면 백과사전에서 자세히 볼 수 있어요. 키트에는 이 중 일부가 들어가요.</p>
-<div id='seasonTbl' class='stbl'></div>
+<h2>어떤 식물이 올까요?</h2>
+<p class='sub'>계절마다 꽃이 이어지도록 자생 식물을 골라 보내드려요. 내 베란다 층수, 햇빛, 지역에 맞는 식물은 식물 찾기에서 확인해 보세요!</p>
+<button class='sm' data-go='find'>식물 찾기에서 확인하기</button>
 </section>
 <section>
 <h2>구독 기간과 옵션</h2>
@@ -1238,6 +1239,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <details class='fold' style='margin-top:14px'><summary>등급별 혜택 보기</summary>
 <div id='perkList' class='perks' style='margin-top:6px'></div>
 </details>
+</section>
+<section id='mySub' hidden>
+<h2>내 구독</h2>
+<div id='mySubBody'></div>
 </section>
 <section id='giftBox' hidden>
 <h2>받을 혜택</h2>
@@ -1328,6 +1333,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </main>
 
 <div class='toast' id='toast' role='status' aria-live='polite'></div>
+<div id='ask' class='sheet' hidden role='dialog' aria-modal='true' aria-labelledby='askT'><div class='sheetbox'>
+<b id='askT' style='font-size:17px'></b><p id='askB' style='margin:8px 0 14px;line-height:1.5'></p>
+<div class='row'><button type='button' class='ghost' id='askNo'>취소</button><button type='button' id='askOk'>확인</button></div>
+</div></div>
 <div id='pick' class='sheet' hidden role='dialog' aria-modal='true' aria-labelledby='pickT'><div class='sheetbox'>
 <b id='pickT'>동네 고르기</b><p class='sub' style='margin:2px 0 8px'>위아래로 끌어서 고르세요.</p>
 <div class='wheels'><div class='wheel' id='wSido' tabindex='0' aria-label='시/도'></div><div class='wheel' id='wSgg' tabindex='0' aria-label='시/군/구'></div></div>
@@ -1520,8 +1529,15 @@ const SORD=['봄','여름','가을','겨울'];
 const GROW=(()=>{const m={};SEASON_KIT.forEach(([s,a,h,g])=>[...a,...(h||[]),...(g||[])].forEach(n=>(m[n]=m[n]||new Set).add(s)));['배추','청경채'].forEach(n=>m[n].add('겨울'));return m})();
 const growTxt=n=>GROW[n]?SORD.filter(s=>GROW[n].has(s)).map(s=>s==='겨울'?'겨울(베란다)':s).join(', '):'';
 const wchip=n=>EP.some(p=>p.n===n)?`<button class='chip go' data-wk='p' data-wn='${esc(n)}' title='백과사전에서 보기'>${esc(n)}</button>`:`<span class='chip'>${esc(n)}</span>`;
+function renderMySub(){const B=$('#mySub');if(!B)return;B.hidden=!S.user;if(!S.user)return;
+ if(!S.sub){$('#mySubBody').innerHTML=`<p class='sub'>지금은 구독 중이 아니에요. 계절마다 자생 식물 모종과 화분 키트를 받아 보세요.</p><button class='sm' data-go='sub'>구독하러 가기</button>`;return}
+ const sm=monthsSince(S.sub.start),ti=subTierIdx(sm),t=SUB_TIERS[ti],nx=SUB_TIERS[ti+1],pl=PLANS[S.sub.term]||PLANS[3];
+ $('#mySubBody').innerHTML=`<div class='mysub'><img class='mysubic' src='${ICN('sub_'+ti)}' alt=''><div><b>구독 ${t.n} 단계</b><div class='sub'>${sm}개월째 구독 중${nx?`, ${nx.m-sm}개월 뒤 ${nx.n} 단계`:''}</div></div></div>
+ <div class='perks'><div class='item'><span>구독 기간</span><b>${esc(pl.n)}</b></div><div class='item'><span>시작일</span><b>${S.sub.start}</b></div><div class='item'><span>다음 배송</span><b>${nextDel()}</b></div><div class='item'><span>화분</span><b>${S.sub.pot===false?'미포함':'포함'}</b></div><div class='item'><span>옵션</span><b>${[S.sub.nut&&'영양제',S.sub.can&&'물뿌리개'].filter(Boolean).join(', ')||'없음'}</b></div><div class='item'><span>지금 단계 혜택</span><b style='white-space:normal;text-align:right'>${esc(t.perk)}</b></div></div>
+ <button class='ghost sm' data-go='sub' style='margin-top:10px'>구독 관리, 해지</button>`}
 function renderSub(){
- $('#seasonTbl').innerHTML=SEASON_KIT.map(([s,a,h,g])=>`<div class='srow'><b>${s}</b><div><div class='chips'>${a.map(wchip).join('')}</div>${h?`<span class='host'>기주식물 (애벌레 먹이)</span><div class='chips'>${h.map(wchip).join('')}</div>`:''}${g?`<span class='host'>음지용 (그늘진 베란다)</span><div class='chips'>${g.map(wchip).join('')}</div>`:''}</div></div>`).join('');
+ renderMySub();
+ if($('#seasonTbl'))$('#seasonTbl').innerHTML=SEASON_KIT.map(([s,a,h,g])=>`<div class='srow'><b>${s}</b><div><div class='chips'>${a.map(wchip).join('')}</div>${h?`<span class='host'>기주식물 (애벌레 먹이)</span><div class='chips'>${h.map(wchip).join('')}</div>`:''}${g?`<span class='host'>음지용 (그늘진 베란다)</span><div class='chips'>${g.map(wchip).join('')}</div>`:''}</div></div>`).join('');
  document.querySelectorAll('[name=term]').forEach(r=>r.checked=+r.value===SF.term);$('#oPot').checked=SF.pot;$('#oNut').checked=SF.nut;$('#oCan').checked=SF.can;
  const pl=PLANS[SF.term];$('#price').textContent=won(planTotal());const mo=planTotal()/SF.term;$('#perYear').textContent=`, ${pl.n}, 배송 ${pl.del}회, 월 ${Number.isInteger(mo)?'':'약 '}${won(Math.round(mo))}`;
  const flowing=SF.step>0;$('#subFlow').hidden=!flowing;$('#subInfo').hidden=flowing||!!S.sub;$('#subMine').hidden=flowing||!S.sub;
@@ -1670,14 +1686,19 @@ function nodes(){
 function renderMap(){
  $('#monL').textContent=`${MON}월`;$('#mon').value=MON;
  const bee=skinK()==='bee';$('#vis').innerHTML=`<span class='si'>${img(bee?'ic_beetab':'ic_bftab')}</span>${bee?'벌':'나비'}의 시야 ${VIS?'끄기':'켜기'}`;$('#vis').setAttribute('aria-pressed',VIS);
- $('#mapLeg').innerHTML=`<span style='color:#2E8B67'>●</span> ${MON}월에 꽃 핀 화분, <span style='opacity:.5'>●</span> 꽃 없는 화분, ${ico('bee')} 내 화분, ${ico('park')} 공원, ${ico('river')} 하천 녹지, ${ico('school')} 학교 화단, <b style='color:#F2B705'>━</b> 400m 안 연결(양쪽 다 꽃), <span style='opacity:.6'>┅</span> 끊긴 연결`;
+ $('#mapLeg').innerHTML=`<span style='color:#2E8B67'>●</span> ${MON}월에 꽃 핀 화분, <span style='opacity:.5'>●</span> 꽃 없는 화분, ${ico('bee')} 내 화분, ${ico('park')} 공원, ${ico('river')} 하천 녹지, ${ico('school')} 학교 화단, <b style='color:#F2B705'>━</b> 400m 안 연결(양쪽 다 꽃), <span style='opacity:.6'>┅</span> 끊긴 연결, <b style='color:#E07B00'>▬</b> 내 화분과 이어진 연결, <b style='color:#4B5A54'>╍</b> 내 화분과 끊긴 연결`;
  if(!hasL()){$('#lmap').innerHTML='<p class="empty" style="padding:16px">지도 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';return}
  if(!MAP)return;
  LY.clearLayers();
  ECO.forEach(e=>{if($(e.k==='f'?'#lyF':'#lyI').checked){const c=e.k==='f'?'#2E8B67':'#C98A00';L.rectangle(e.b,{color:c,weight:1.5,dashArray:'4 3',fillOpacity:.08,interactive:true}).bindTooltip(`${e.a} (${e.y}년 조사): ${e.s.join(', ')}`).addTo(LY)}});
  const N=nodes();let ok=0,cut=0;
+ const myL=[];
  for(let a=0;a<N.length;a++)for(let b=a+1;b<N.length;b++){if(N[a].ll.distanceTo(N[b].ll)>LINK)continue;const on=N[a].on&&N[b].on;on?ok++:cut++;
+  if(N[a].t==='me'||N[b].t==='me'){myL.push([N[a].ll,N[b].ll,on]);continue}
   L.polyline([N[a].ll,N[b].ll],on?{color:'#F2B705',weight:4,opacity:.95,interactive:false}:{color:'#7A8A83',weight:2,opacity:.55,dashArray:'3 6',interactive:false}).addTo(LY)}
+ // 내 화분과 이어지는 선: 흰 테두리를 깔고 더 굵게, 다른 선보다 위에
+ myL.forEach(([p,q,on])=>{L.polyline([p,q],{color:'#fff',weight:on?11:8,opacity:.95,interactive:false}).addTo(LY);
+  L.polyline([p,q],on?{color:'#E07B00',weight:6,opacity:1,interactive:false}:{color:'#4B5A54',weight:4,opacity:.95,dashArray:'8 7',interactive:false}).addTo(LY)});
  N.forEach(n=>{
   if(n.t==='pot')L.circleMarker(n.ll,{radius:8,color:'#fff',weight:2,fillColor:n.on?'#2E8B67':'#9DB3A9',fillOpacity:n.on?1:.45,opacity:n.on?1:.6}).bindTooltip(n.real?`이웃 화분, ${n.ps.map(p=>p.n).join(', ')}`:`이웃 화분(예시), ${n.p.n}, ${n.p.m[0]}~${n.p.m[n.p.m.length-1]}월 개화`).addTo(LY);
   else if(n.t==='green')L.marker(n.ll,{icon:pin(badge(n.g.ic),30),keyboard:false}).bindTooltip(n.g.n).addTo(LY);
@@ -1884,8 +1905,7 @@ document.addEventListener("click",e=>{
  if(t.dataset.add)addPot(+t.dataset.add);
  if(t.dataset.water){const o=S.pots.find(x=>x.id==t.dataset.water);if(o&&dueOf(o)<=0){o.last=today();save();render();sync(()=>SB.from('pots').update({last:today()}).eq('id',o.id));questDone('water')}}
  if(t.dataset.del){const id=+t.dataset.del;S.pots=S.pots.filter(x=>x.id!=id);save();render();sync(()=>SB.from('pots').delete().eq('id',id))}
- if(t.dataset.buy&&ON()&&S.user){const x=POBI_SHOP.find(s=>s.id===t.dataset.buy);t.disabled=true;SB.rpc('buy',{item:t.dataset.buy}).then(async r=>{toast(r.error?CL.msg(r.error):`${x?x.n:'상품'} 교환 완료, -${(x?x.cost:0).toLocaleString()}점`);await CL.pullMine();render()})}
- else if(t.dataset.buy){const x=POBI_SHOP.find(s=>s.id===t.dataset.buy);if(x&&S.user&&balance()>=x.cost){S.spent.push({date:today(),item:x.n,cost:x.cost});save();render();toast(`${x.n} 교환 완료, -${x.cost.toLocaleString()}점`)}}
+ if(t.dataset.buy){const x=POBI_SHOP.find(s=>s.id===t.dataset.buy);if(x&&S.user)ask(`${x.n} 교환`,`${x.cost.toLocaleString()}점을 써서 교환할까요? 교환하면 ${Math.max(0,balance()-x.cost).toLocaleString()}점이 남아요. 교환한 뒤에는 취소할 수 없어요.`,'교환하기').then(ok=>{if(ok)buyItem(t,x)})}
  const C=a=>t.closest(a);let b;
  if(b=C('[data-wtab]')){WK=b.dataset.wtab;WF=null;renderWiki()}
  if(b=C('.seg [data-wk],.chip[data-wk]')){WK=b.dataset.wk;WF=b.dataset.wn||null;if(WF){WQ='';WFIL={}};if(!$('#vHome').hidden&&document.querySelector("[data-tab='wiki']").hidden)go('wiki');renderWiki()}
@@ -1921,6 +1941,14 @@ $("#lb").addEventListener("click",async()=>{
  sync(()=>SB.from('insect_logs').insert({user_id:CL.uid,d:l.date,pn:l.pn,ins:l.ins,memo:l.memo.slice(0,200),img:l.img||null}));
  questDone('diary');
 });
+// 확인창 (브라우저 팝업 대신 화면 안 시트)
+function ask(title,body,okText){return new Promise(res=>{$('#askT').textContent=title;$('#askB').textContent=body;$('#askOk').textContent=okText||'확인';$('#ask').hidden=false;$('#askOk').focus();
+ const done=v=>{$('#ask').hidden=true;$('#askOk').onclick=$('#askNo').onclick=$('#ask').onclick=null;document.removeEventListener('keydown',esc_);res(v)};
+ const esc_=e=>{if(e.key==='Escape')done(false)};document.addEventListener('keydown',esc_);
+ $('#askOk').onclick=()=>done(true);$('#askNo').onclick=()=>done(false);$('#ask').onclick=e=>{if(e.target.id==='ask')done(false)}})}
+function buyItem(t,x){
+ if(ON()){t.disabled=true;SB.rpc('buy',{item:x.id}).then(async r=>{toast(r.error?CL.msg(r.error):`${x.n} 교환 완료, -${x.cost.toLocaleString()}점`);await CL.pullMine();render()});return}
+ if(balance()>=x.cost){S.spent.push({date:today(),item:x.n,cost:x.cost});save();render();toast(`${x.n} 교환 완료, -${x.cost.toLocaleString()}점`)}}
 // 회원 탈퇴: 맨 아래, '탈퇴' 입력 후 진행
 const quitShut=()=>{$('#quitForm').hidden=true;$('#quitOpen').hidden=false;$('#quitTxt').value='';$('#quitGo').disabled=true;$('#eQuit').textContent=''};
 $('#quitOpen').onclick=()=>{$('#quitForm').hidden=false;$('#quitOpen').hidden=true;$('#quitTxt').focus()};
@@ -1991,12 +2019,12 @@ $('#fNext2').addEventListener('click',()=>{
  const ph=$('#fPhone').value,first=addDay(today(),3);
  S.sub={start:today(),first,cyc:3,term:SF.term,pot:SF.pot,nut:SF.nut,can:SF.can,price:planTotal(),addr:[$('#fAddr').value.trim(),$('#fAddr2').value.trim()].filter(Boolean).join(' '),memo:$('#fMemo').value.trim(),name:$('#fName').value.trim(),phone:ph.slice(0,4)+'****'+ph.slice(-5),paidM:0};
  ptsOnce('kit','화분 키트 첫 구독',1000);save();
- sync(()=>SB.from('subscriptions').upsert({user_id:CL.uid,first:S.sub.first,cyc:3,term:S.sub.term,pot:S.sub.pot,nut:S.sub.nut,can:S.sub.can,price:S.sub.price,addr:S.sub.addr.slice(0,200),memo:S.sub.memo.slice(0,100),name:S.sub.name.slice(0,30),phone:S.sub.phone}));
+ sync(()=>SB.from('subscriptions').upsert({user_id:CL.uid,active:true,first:S.sub.first,cyc:3,term:S.sub.term,pot:S.sub.pot,nut:S.sub.nut,can:S.sub.can,price:S.sub.price,addr:S.sub.addr.slice(0,200),memo:S.sub.memo.slice(0,100),name:S.sub.name.slice(0,30),phone:S.sub.phone}));
  $('#doneMsg').textContent=`첫 배송 예정일은 ${first}(가정)이에요. 결제는 데모라 진행하지 않았어요.`;
  ['#fAddr','#fAddr2','#fMemo','#fName','#fPhone'].forEach(i=>$(i).value='');
  stepTo(3);render();$('#subFlow').hidden=false;
 });
-$('#subStop').addEventListener('click',e=>{const B=e.currentTarget;if(!B.dataset.sure){B.dataset.sure='1';B.textContent='한 번 더 누르면 해지돼요';setTimeout(()=>{delete B.dataset.sure;B.textContent='구독 해지'},3000);return}delete B.dataset.sure;B.textContent='구독 해지';S.sub=null;save();render();toast('구독을 해지했어요');sync(()=>SB.from('subscriptions').delete().eq('user_id',CL.uid))});
+$('#subStop').addEventListener('click',e=>{const B=e.currentTarget;if(!B.dataset.sure){B.dataset.sure='1';B.textContent='한 번 더 누르면 해지돼요';setTimeout(()=>{delete B.dataset.sure;B.textContent='구독 해지'},3000);return}delete B.dataset.sure;B.textContent='구독 해지';S.sub=null;save();render();toast('구독을 해지했어요. 언제든 다시 구독할 수 있어요.');sync(()=>SB.from('subscriptions').update({active:false}).eq('user_id',CL.uid))});
 document.querySelectorAll('[data-ic]').forEach(e=>{e.innerHTML=img(e.dataset.ic)});
 document.querySelectorAll('[data-logo]').forEach(i=>{i.src=i.dataset.logo==='v'?LOGO_V:LOGO_H});
 const TABS=['home','pots','wiki','comm','my','soon','find','todo','att','shop','sub','diary'],SUBT=['soon','find','todo','att','shop','sub','diary'];let CUR=null,GREET=false,PREV=null,LAST=null;
