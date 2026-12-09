@@ -1501,7 +1501,7 @@ function renderRec(){
  const e=S.env,own=new Set(S.pots.map(o=>o.pid)),cov=covered();
  $('#envNow').innerHTML=`내 재배 환경: <b>${esc(e.space)}${e.floor?` ${e.floor}층`:''}</b>, 햇빛 <b>${esc(e.sun)}</b>${e.floor>=10?'<br><span class="sub">높은 층은 바람이 강해요. 키가 작은 식물이 더 잘 버텨요.(가정)</span>':''}`;
  $('#floorL').hidden=!hasFloor(e.space);$('#floor').value=e.floor||'';
- const list=P.filter(p=>p.sun.includes(e.sun)&&(e.lvl==="전체"||p.lvl===e.lvl));
+ const list=P.filter(p=>!p.old&&p.sun.includes(e.sun)&&(e.lvl==="전체"||p.lvl===e.lvl));
  $("#rec").innerHTML=list.length?`<div class='grid'>`+list.map(p=>{
   const fill=p.m.filter(m=>!cov.has(m)).length,ins=p.ins.map(id=>INS.find(i=>i.id===id));
   const ph=POBI_ENC.photos[p.n];
@@ -1533,7 +1533,7 @@ function renderBloom(){
  const gaps=[...Array(12)].map((_,i)=>i+1).filter(m=>!cov.has(m));
  if(!S.pots.length){$("#bloomNote").textContent="화분을 추가하면 개화 시기가 여기에 표시됩니다.";return}
  const own=new Set(S.pots.map(o=>o.pid));
- const best=P.filter(p=>!own.has(p.id)&&p.sun.includes(S.env.sun)).map(p=>({p,k:p.m.filter(m=>gaps.includes(m)).length})).sort((a,b)=>b.k-a.k)[0];
+ const best=P.filter(p=>!p.old&&!own.has(p.id)&&p.sun.includes(S.env.sun)).map(p=>({p,k:p.m.filter(m=>gaps.includes(m)).length})).sort((a,b)=>b.k-a.k)[0];
  let msg=gaps.length?`꽃이 없는 달: ${gaps.join(", ")}월. `:"1년 내내 꽃이 이어집니다.";
  if(gaps.length&&best&&best.k>0)msg+=`${best.p.n}을(를) 더하면 ${best.k}개월을 채울 수 있어요.`;
  else if(gaps.length)msg+="현재 예시 데이터에는 이 달을 채울 식물이 없습니다.";
