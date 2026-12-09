@@ -1128,7 +1128,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div class='stack' id='term'>
 <label class='opt'><input type='radio' name='term' value='3'><span>3개월 (한 계절)<small class='sub' style='display:block'>배송 1회, 할인 없음</small></span><em>12,900원<small class='mo'>월 4,300원</small></em></label>
 <label class='opt'><input type='radio' name='term' value='6'><span>6개월<small class='sub' style='display:block'>배송 2회, 약 7% 할인</small></span><em>24,000원<small class='mo'>월 4,000원</small></em></label>
-<label class='opt'><input type='radio' name='term' value='12'><span>1년<small class='sub' style='display:block'>배송 4회, 약 15% 할인</small></span><em>44,000원<small class='mo'>월 약 3,667원</small></em></label>
+<label class='opt'><input type='radio' name='term' value='12'><span>1년<small class='sub' style='display:block'>배송 4회, 약 16% 할인</small></span><em>43,200원<small class='mo'>월 3,600원</small></em></label>
 </div>
 <div class='stack'>
 <label class='opt'><input type='checkbox' id='oPot'>화분 포함 <em>추가 금액 없음</em></label>
@@ -1449,7 +1449,7 @@ function renderShop(){const b=balance();$('#bal').textContent=b.toLocaleString()
 /* ===== 식물 구독 ===== */
 const BASE=15900,OPT={nut:2000,can:1500};
 // 구독 상품: 기간별 가격(배송은 계절마다 3개월에 한 번). schema.sql의 guard_sub()과 같게
-const PLANS={3:{n:'3개월 (한 계절)',price:12900,del:1,off:'할인 없음'},6:{n:'6개월',price:24000,del:2,off:'약 7% 할인'},12:{n:'1년',price:44000,del:4,off:'약 15% 할인'}};
+const PLANS={3:{n:'3개월 (한 계절)',price:12900,del:1,off:'할인 없음'},6:{n:'6개월',price:24000,del:2,off:'약 7% 할인'},12:{n:'1년',price:43200,del:4,off:'약 16% 할인'}};
 let SF={term:3,pot:true,nut:false,can:false,step:0};
 const planTotal=(t=SF.term,nut=SF.nut,can=SF.can)=>PLANS[t].price+((nut?OPT.nut:0)+(can?OPT.can:0))*PLANS[t].del;
 const perDel=()=>planTotal();

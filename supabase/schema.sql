@@ -461,9 +461,9 @@ begin
   if not public.is_admin() then
     if tg_op = 'INSERT' then
       new.start := public.kst_today(); new.paid_m := 0; new.active := true;
-      -- 기간별 가격 + 옵션(배송마다): 3개월 12,900(1회) / 6개월 24,000(2회) / 1년 44,000(4회), 배송은 3개월마다
+      -- 기간별 가격 + 옵션(배송마다): 3개월 12,900(1회) / 6개월 24,000(2회) / 1년 43,200(4회), 배송은 3개월마다
       new.cyc := 3;
-      new.price := case new.term when 12 then 44000 when 6 then 24000 else 12900 end
+      new.price := case new.term when 12 then 43200 when 6 then 24000 else 12900 end
                  + (case when new.nut then 2000 else 0 end + case when new.can then 1500 else 0 end) * (new.term / 3);
     else
       new.start := old.start; new.paid_m := old.paid_m; new.price := old.price;
