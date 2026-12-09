@@ -79,6 +79,8 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .sbadge{image-rendering:auto;margin-left:1px}.tico{width:24px;height:24px;vertical-align:-6px;margin-right:4px}
 .quit h2{font-size:16px}.quit #quitOpen{color:#b42318;border-color:#f1c0bb}button.danger{background:#b42318;border-color:#b42318;color:#fff}button.danger:disabled{opacity:.45}
 .pickf{display:flex;flex-direction:column;gap:4px}.pickf .plab{font-size:13px;color:var(--sub)}.pickbtn{justify-content:space-between;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:400}.pickbtn::after{content:'▾';margin-left:8px;color:var(--sub)}
+.sheet.pop{align-items:center;padding:20px}.sheet.pop .sheetbox{max-width:380px;border-radius:18px;padding:22px 20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.25);animation:popin .16s ease-out}.sheet.pop .row{justify-content:flex-end}
+@keyframes popin{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
 .sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}.sheet[hidden]{display:none}
 .sheetbox{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 20px}
 .wheels{position:relative;display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
@@ -1335,7 +1337,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </main>
 
 <div class='toast' id='toast' role='status' aria-live='polite'></div>
-<div id='ask' class='sheet' hidden role='dialog' aria-modal='true' aria-labelledby='askT'><div class='sheetbox'>
+<div id='ask' class='sheet pop' hidden role='dialog' aria-modal='true' aria-labelledby='askT'><div class='sheetbox'>
 <b id='askT' style='font-size:17px'></b><p id='askB' style='margin:8px 0 14px;line-height:1.5'></p>
 <div class='row'><button type='button' class='ghost' id='askNo'>취소</button><button type='button' id='askOk'>확인</button></div>
 </div></div>
