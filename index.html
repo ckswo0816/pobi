@@ -113,6 +113,7 @@ button.plink{display:block;width:100%;text-align:left;background:transparent;col
 .card .ic{font-size:30px;line-height:1}
 .card button{margin-top:4px}
 button:disabled{opacity:.45;cursor:not-allowed}
+button.wdone,button.wdone:disabled{background:var(--line);color:var(--sub);opacity:1}
 .mbar{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
 .mbar i{height:7px;border-radius:2px;background:var(--line)}.mbar i.b{background:var(--bar)}
 .steps{display:flex;gap:6px;margin:4px 0 12px;font-size:13px;color:var(--sub)}
@@ -935,7 +936,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div data-tab='pots'>
 <section>
 <h2>내 화분</h2>
-<p class="sub">물 준 날을 누르면 다음 물주기 날짜를 다시 계산합니다.</p>
+<p class="sub">물을 주고 '물 줬어요'를 누르면 다음 물주기 날까지 버튼이 회색으로 잠겨요.</p>
 <div id="pots"></div>
 </section>
 
@@ -1277,7 +1278,7 @@ const gradeIdx=()=>{if(!S.user)return 0;const e=earned(),g=GRADES[skinK()];let i
 // 오늘 할 일(퀘스트). 직접 체크하지 않고, 앱에서 해당 행동을 하면 자동으로 체크돼요.
 // k: 서버(schema.sql의 quest_done 호출)와 같은 이름, how: 어떻게 하면 체크되는지, go: '하러 가기' 버튼이 여는 화면
 const TODO=[
- {k:'water',n:'화분에 물 주기',ic:'ic_water',how:"내 화분에서 '물 줬어요' 누르기",go:'pots'},
+ {k:'water',n:'화분에 물 주기',ic:'ic_water',how:"물 줄 날이 된 화분에서 '물 줬어요' 누르기",go:'pots'},
  {k:'watch',n:'곤충 방문 기록하기',ic:'ic_watch',how:'내 화분에서 곤충 방문 기록 저장하기',go:'pots'},
  {k:'comment',n:'이웃 글에 댓글 남기기',ic:'ic_leafchk',how:'커뮤니티 글에 댓글이나 답글 쓰기',go:'comm'}];
 const todoNow=()=>{if(!S.todo||S.todo.date!==today())S.todo={date:today(),done:{},paid:{}};return S.todo};
@@ -1345,7 +1346,7 @@ function renderPots(){
  $("#pots").innerHTML=S.pots.length?S.pots.map(o=>{
   const p=plant(o.pid),d=dueOf(o);
   const t=d<0?`${-d}일 지남`:d===0?"오늘":`${d}일 후`;
-  return `<div class="item"><div><b>${p.n}</b><div class="sub">다음 물주기 <span class="due ${d<=0?"late":""}">${t}</span></div></div><div><button class="sm" data-water="${o.id}">물 줬어요</button> <button class="sm ghost" data-del="${o.id}" aria-label="${p.n} 삭제">삭제</button></div></div>`}).join(""):
+  return `<div class="item"><div><b>${p.n}</b><div class="sub">다음 물주기 <span class="due ${d<=0?"late":""}">${t}</span></div></div><div>${d>0?`<button class="sm wdone" disabled title="${t} 다시 누를 수 있어요">물 줬어요</button>`:`<button class="sm" data-water="${o.id}">물 줬어요</button>`} <button class="sm ghost" data-del="${o.id}" aria-label="${p.n} 삭제">삭제</button></div></div>`}).join(""):
   `<p class="empty">아직 화분이 없습니다. 홈의 ‘식물 찾기’에서 식물을 골라 “내 화분에 추가”를 눌러보세요.</p>`;
  $("#lp").innerHTML=S.pots.map(o=>`<option value="${o.id}">${plant(o.pid).n}</option>`).join("")||`<option value="">화분을 먼저 추가하세요</option>`;
 }
@@ -1559,7 +1560,7 @@ document.addEventListener("click",e=>{
  const g=t.closest('[data-go]');if(g)go(g.dataset.go);
  if(t.dataset.setSkin){S.skin=t.dataset.setSkin;save();skin();if(ON()&&S.user)SB.from('profiles').update({skin:S.skin}).eq('id',CL.uid).then(()=>{})}
  if(t.dataset.add)addPot(+t.dataset.add);
- if(t.dataset.water){const o=S.pots.find(x=>x.id==t.dataset.water);if(o){o.last=today();save();render();sync(()=>SB.from('pots').update({last:today()}).eq('id',o.id));questDone('water')}}
+ if(t.dataset.water){const o=S.pots.find(x=>x.id==t.dataset.water);if(o&&dueOf(o)<=0){o.last=today();save();render();sync(()=>SB.from('pots').update({last:today()}).eq('id',o.id));questDone('water')}}
  if(t.dataset.del){const id=+t.dataset.del;S.pots=S.pots.filter(x=>x.id!=id);save();render();sync(()=>SB.from('pots').delete().eq('id',id))}
  if(t.dataset.buy&&ON()&&S.user){const x=POBI_SHOP.find(s=>s.id===t.dataset.buy);t.disabled=true;SB.rpc('buy',{item:t.dataset.buy}).then(async r=>{toast(r.error?CL.msg(r.error):`${x?x.n:'상품'} 교환 완료, -${(x?x.cost:0).toLocaleString()}점`);await CL.pullMine();render()})}
  else if(t.dataset.buy){const x=POBI_SHOP.find(s=>s.id===t.dataset.buy);if(x&&S.user&&balance()>=x.cost){S.spent.push({date:today(),item:x.n,cost:x.cost});save();render();toast(`${x.n} 교환 완료, -${x.cost.toLocaleString()}점`)}}
