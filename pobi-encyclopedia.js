@@ -52,7 +52,9 @@ plants:[
 {n:"메밀",f:"무리 지어 피는 흰 작은 꽃",o:"재배종",bl:"9월",ins:"재래꿀벌",s:"C"},
 {n:"샤스타데이지",f:"흰 꽃잎에 노란 가운데, 원예종",o:"원예종",bl:"5월",ins:"양봉꿀벌",s:"C"},
 {n:"제비꽃",f:"높이 10cm 안팎, 짙은 보라색 꽃, 꿀주머니가 뒤로 튀어나온 꽃",o:"자생",bl:"4~5월",ins:"뒤영벌류, 꼬마꽃벌류, 표범나비류(애벌레 먹이풀)",s:"P, Q"},
-{n:"앵초",f:"높이 15~40cm, 분홍색 꽃, 습한 반그늘을 좋아함",o:"자생",bl:"4~5월",ins:"뒤영벌류, 나비류",s:"P, Q"},
+{n:"앵초",f:"높이 15~40cm, 분홍색 꽃, 습한 반그늘을 좋아함",o:"자생",bl:"4~5월",ins:"뒤영벌류",s:"P, Q"},
+{n:"맥문동",f:"높이 30~50cm, 가는 잎이 포기로 나고 보라색 꽃이삭, 그늘에 강함",o:"자생",bl:"7~9월",ins:"양봉꿀벌, 꼬마꽃벌류",s:"P, Q"},
+{n:"비비추",f:"넓은 잎, 연보라색 종 모양 꽃이 꽃대에 줄지어 핌, 그늘에 강함",o:"자생",bl:"7~8월",ins:"뒤영벌류, 호랑나비",s:"P, Q"},
 {n:"패랭이꽃",f:"높이 30cm 안팎, 가장자리가 잘게 갈라진 분홍 꽃잎",o:"자생",bl:"6~8월",ins:"호랑나비, 줄점팔랑나비",s:"P, Q"},
 {n:"민들레",f:"땅에 붙은 잎, 노란 꽃, 솜털 열매",o:"자생",bl:"4~5월",ins:"양봉꿀벌, 꼬마꽃벌류, 꽃등에류",s:"P, Q"},
 {n:"벌노랑이",f:"땅을 기는 키 작은 풀, 노란 콩꽃",o:"자생",bl:"6~8월",ins:"양봉꿀벌, 뒤영벌류, 부전나비류",s:"P, Q"},
@@ -164,4 +166,6 @@ photos:{
 "케일":["4/4b/Kale-Bundle.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Evan-Amos", "CC0"],
 "톱풀":["7/7b/Achillea_alpina_%287833438438%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "NPS / Jacob W. Frank: Denali National Pa", "Public domain"],
 "패랭이꽃":["b/bd/China_pink_flower_%28Dianthus_chinensis%29_in_Jorhat%2C_Assam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Gitartha.bordoloi", "CC BY-SA 4.0"],
-"청경채":["7/7f/Brassica_rapa_Pak_Choi_Wei%C3%9F_%28white-stemmed_pak_choi%29_%28SaatPilot%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Steffen Bauer (www.saatpilot.de)", "CC BY 4.0"]}};
+"청경채":["7/7f/Brassica_rapa_Pak_Choi_Wei%C3%9F_%28white-stemmed_pak_choi%29_%28SaatPilot%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Steffen Bauer (www.saatpilot.de)", "CC BY 4.0"],
+"맥문동":["9/9a/Liriope_muscari_-_Fleurs.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Denis.prévôt", "CC BY-SA 3.0"],
+"비비추":["4/47/Hosta_longipes_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original", "Qwert1234", "CC BY-SA 4.0"]}};
