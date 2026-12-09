@@ -1611,9 +1611,9 @@ function renderRec(){
  const e=S.env,own=new Set(S.pots.map(o=>o.pid)),cov=covered();
  const fl=floorOf(e),RI=regionInfo(),cold=P.filter(p=>!p.old&&coldOut(p)).map(p=>p.n);
  $('#envNow').innerHTML=`내 재배 환경: <b>${esc(e.space)}${hasFloor(e.space)&&e.floor?` ${e.floor}층`:''}</b>${fl?` (${fl>LOWMAX?'고층':'저층'})`:''}, 햇빛 <b>${esc(e.sun)}</b>, 지역 <b>${RI?`${RI.r}</b> <span class='sub'>(${RI.by} 기준)</span>`:`미설정</b> <span class='sub'>(마이페이지에서 동네를 고르면 북부, 남부에 맞춰 추천해요)</span>`}`
-  +(fl&&fl>LOWMAX?'<br><span class="sub">고층은 바람이 세고 나비가 잘 올라오지 않아요. 키 작은 식물과 벌이 찾는 꽃을 앞에 보여줘요.</span>':fl?'<br><span class="sub">저층은 나비가 잘 찾아와요. 나비가 찾는 꽃과 애벌레 먹이 식물을 앞에 보여줘요.(가정)</span>':'')
+  +(fl&&fl>LOWMAX?'<br><span class="sub">고층은 바람이 세고 나비가 잘 올라오지 않아요. 키 작은 식물과 벌이 찾는 꽃을 앞에 보여줘요.</span>':fl?'<br><span class="sub">저층은 나비가 잘 찾아와요. 나비가 찾는 꽃과 애벌레 먹이 식물을 앞에 보여줘요.</span>':'')
   +(cold.length?`<br><span class="sub">북부의 겨울이라 추위에 약한 식물(${cold.join(', ')})은 뺐어요.</span>`:'')
-  +(RI&&RI.r==='남부'?'<br><span class="sub">남부는 남방부전나비가 많아요. 남방부전나비가 찾는 꽃을 앞에 보여줘요.(가정)</span>':'');
+  +(RI&&RI.r==='남부'?'<br><span class="sub">남부는 남방부전나비가 많아요. 남방부전나비가 찾는 꽃을 앞에 보여줘요.</span>':'');
  $('#floorL').hidden=!hasFloor(e.space);$('#floor').value=e.floor||'';
  const L=recList(p=>e.lvl==="전체"||p.lvl===e.lvl);
  $("#rec").innerHTML=L.length?`<div class='grid'>`+L.map(({p,why,fill})=>{
