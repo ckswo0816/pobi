@@ -71,6 +71,7 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
 .opt em{text-align:right}
 .perks .item{align-items:flex-start}
+.sbadge{image-rendering:auto;margin-left:1px}.tico{width:24px;height:24px;vertical-align:-6px;margin-right:4px}
 .quit h2{font-size:16px}.quit #quitOpen{color:#b42318;border-color:#f1c0bb}button.danger{background:#b42318;border-color:#b42318;color:#fff}button.danger:disabled{opacity:.45}
 .pickf{display:flex;flex-direction:column;gap:4px}.pickf .plab{font-size:13px;color:var(--sub)}.pickbtn{justify-content:space-between;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:400}.pickbtn::after{content:'▾';margin-left:8px;color:var(--sub)}
 .sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}.sheet[hidden]{display:none}
@@ -1406,8 +1407,10 @@ swal:['...K..K...','KYK.KK.KYK','YKYKKKKYKY','KYKYKKYKYK','YKYKKKKYKY','.KYUKKUY
 const px=(k,c='')=>`<img class='px ${c}' src='${ICN('rank_'+k)}' alt=''>`;
 // 등급 뱃지: 닉네임 옆 작은 픽셀 아이콘 (b={skin,g}: g=등급 번호, 1=알 ~ 5=여왕벌)
 const gBadge=(skin,i)=>{if(i==null||i<1)return '';const g=GRADES[skin==='butterfly'?'butterfly':'bee'][Math.min(i,5)];return `<img class='gbadge' src='${ICN('rank_'+g.k)}' alt='${g.n} 등급' title='${g.n} 등급'>`};
-const myBadge=()=>S.user?gBadge(S.skin,gradeIdx()):'';
-const aBadge=o=>o.mine?myBadge():o.b?gBadge(o.b.skin,o.b.g):'';
+// 구독 기간 배지(처음 3개월, 6개월, 1년, 1년 6개월, 2년 이상): 리워드 등급 배지 바로 옆
+const sBadge=i=>i==null||i<0||i>4?'':`<img class='gbadge sbadge' src='${ICN('sub_'+i)}' alt='구독 ${SUB_TIERS[i].n}' title='구독 ${SUB_TIERS[i].n}'>`;
+const myBadge=()=>S.user?gBadge(S.skin,gradeIdx())+(S.sub?sBadge(subTierIdx(monthsSince(S.sub.start))):''):'';
+const aBadge=o=>o.mine?myBadge():o.b?gBadge(o.b.skin,o.b.g)+sBadge(o.b.st):'';
 // 등급 기준(누적 점수, 가정)
 // 등급 규칙: min=승급 기준(누적 점수), perk=혜택, bonus=그 등급에 처음 오르면 주는 추가 점수, gift=실물 혜택
 // 바꿀 때는 schema.sql의 on_ledger()도 같이 바꿔요.
@@ -1516,7 +1519,7 @@ function renderSub(){
  const flowing=SF.step>0;$('#subFlow').hidden=!flowing;$('#subInfo').hidden=flowing||!!S.sub;$('#subMine').hidden=flowing||!S.sub;
  $('#subGo').textContent=S.user?'구독하기':'회원가입하고 구독하기';
  const sm=S.sub?monthsSince(S.sub.start):-1,ti=S.sub?subTierIdx(sm):-1;
- const tiers=SUB_TIERS.map((t,j)=>`<div class='item${j===ti?' cur':''}'><b style='white-space:nowrap'>${t.n}</b><span class='sub' style='text-align:right'>${t.perk}</span></div>`).join('');
+ const tiers=SUB_TIERS.map((t,j)=>`<div class='item${j===ti?' cur':''}'><b style='white-space:nowrap'><img class='tico' src='${ICN('sub_'+j)}' alt=''>${t.n}</b><span class='sub' style='text-align:right'>${t.perk}</span></div>`).join('');
  $('#subTiers').innerHTML=tiers;$('#subTiers2').innerHTML=tiers;$('#subNow').textContent=S.sub?`구독 ${sm}개월째예요. 매달 100점이 쌓이고, 구독 기간이 길어질수록 혜택이 커져요.`:'';
  if(S.sub){const s=S.sub;const tm=PLANS[s.term]?s.term:3,endD=(()=>{const x=new Date(s.start+'T00:00:00');x.setMonth(x.getMonth()+tm);return iso(x)})();
   $('#subStat').innerHTML=[['시작일',s.start],['구독 기간',`${PLANS[tm].n}, ${endD}까지 (끝나면 같은 조건으로 자동 연장)`],['배송 주기','계절마다 (3개월에 한 번)'],['화분',s.pot===false?'미포함':'포함'],['옵션',[s.nut&&'영양제',s.can&&'물뿌리개'].filter(Boolean).join(', ')||'없음'],['결제 금액',won(s.price)],['다음 배송 예정',nextDel()],['받는 분',`${esc(s.name)}, ${esc(s.phone)}`],['배송지',esc(s.addr)]].map(([a,b])=>`<div class='item'><span class='sub'>${a}</span><span>${b}</span></div>`).join('')}}

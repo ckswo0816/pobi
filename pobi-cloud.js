@@ -73,7 +73,7 @@ const CL={
   const cm=(cs.data||[]).filter(vis);
   // 작성자 등급 뱃지
   const uids=[...new Set([...(ps.data||[]).map(p=>p.user_id),...cm.map(c=>c.user_id)].filter(Boolean))];
-  const B=new Map();if(uids.length){const r=await SB.rpc('badges',{uids});(r.data||[]).forEach(x=>B.set(x.id,{skin:x.skin,g:x.g}))}
+  const B=new Map();if(uids.length){const r=await SB.rpc('badges',{uids});(r.data||[]).forEach(x=>B.set(x.id,{skin:x.skin,g:x.g,st:x.st}))}
   S.posts=(ps.data||[]).filter(vis).map(p=>({id:p.id,nick:p.nick,topic:p.topic,text:p.text,img:p.img||undefined,likes:p.likes,views:p.views,
    b:B.get(p.user_id),liked:mine.has(p.id),date:p.is_example?'예시':d(p.created_at),mine:!!CL.uid&&p.user_id===CL.uid,hidden:p.hidden,
    cm:cm.filter(c=>c.post_id===p.id&&!c.parent_id).map(c=>({id:c.id,b:B.get(c.user_id),nick:c.nick,text:c.text,date:d(c.created_at),mine:!!CL.uid&&c.user_id===CL.uid,
