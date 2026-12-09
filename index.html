@@ -71,6 +71,7 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .opt em small.mo{display:block;font-size:12px;font-style:normal;color:var(--sub);text-align:right;font-weight:400}
 .opt em{text-align:right}
 .perks .item{align-items:flex-start}
+.quit h2{font-size:16px}.quit #quitOpen{color:#b42318;border-color:#f1c0bb}button.danger{background:#b42318;border-color:#b42318;color:#fff}button.danger:disabled{opacity:.45}
 .pickf{display:flex;flex-direction:column;gap:4px}.pickf .plab{font-size:13px;color:var(--sub)}.pickbtn{justify-content:space-between;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:400}.pickbtn::after{content:'▾';margin-left:8px;color:var(--sub)}
 .sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}.sheet[hidden]{display:none}
 .sheetbox{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 20px}
@@ -1264,7 +1265,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div id='pvSub' class='sub'></div>
 <span class='err' id='ePv'></span>
 <div class='row'><button class='sm' id='pvSave'>저장</button><button class='ghost sm' id='pvClose'>잠그기</button></div>
-<div class='row' id='myCloud' hidden><button class='ghost sm w' id='delMe'>회원 탈퇴</button></div>
 </div>
 </div>
 <div class='row' style='margin-top:12px'><button class='ghost sm' id='out'></button><button class='ghost sm' id='adminLink' hidden>관리자 페이지</button></div>
@@ -1285,6 +1285,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
 <section>
 <button class="ghost sm" id="reset">모든 기록 지우기</button>
+</section>
+
+<section id='quitBox' class='quit' hidden>
+<h2>회원 탈퇴</h2>
+<p class='sub'>탈퇴하면 화분, 곤충 기록, 화분 일지, 점수, 등급, 구독 정보가 모두 지워지고 되돌릴 수 없어요. 커뮤니티에 쓴 글과 댓글은 남고, 작성자는 ‘탈퇴한 회원’으로 바뀌어요.</p>
+<button class='ghost sm' id='quitOpen'>회원 탈퇴</button>
+<div id='quitForm' class='stack' hidden style='margin-top:10px'>
+<label>확인을 위해 ‘탈퇴’라고 입력해 주세요<input id='quitTxt' autocomplete='off' placeholder='탈퇴'></label>
+<span class='err' id='eQuit'></span>
+<div class='row'><button class='sm danger' id='quitGo' disabled>탈퇴하기</button><button class='ghost sm' id='quitNo'>취소</button></div>
+</div>
 </section>
 </div>
 
@@ -1841,7 +1852,7 @@ function renderMy(){
  $('#mine').innerHTML=MINE==='p'?(mp.length?mp.map(p=>mRow('p',p.id,p.text,pHead(p,`data-goto='${p.id}'`,false))).join(''):`<p class='empty'>아직 쓴 글이 없습니다. 커뮤니티에서 첫 글을 올려보세요.</p>`):
   (mc.length?mc.map(x=>mRow('c',x.c.id,x.c.text,`<button class='plink' data-goto='${x.p.id}' aria-expanded='false'><span class='ptxt'>${esc(x.c.text)}</span><span class='sub ptxt'>원글: ${esc(x.p.text)}</span></button>`)).join(''):`<p class='empty'>아직 쓴 댓글이 없습니다.</p>`);
  $('#nickBox').hidden=!S.user;
- const cl=ON()&&!!S.user;$('#myCloud').hidden=!cl;$('#adminLink').hidden=!(cl&&CL.admin);$('#pubL').hidden=!cl;if(cl)$('#posPub').checked=!!S.posPublic;
+ const cl=ON()&&!!S.user;$('#quitBox').hidden=!S.user;$('#adminLink').hidden=!(cl&&CL.admin);$('#pubL').hidden=!cl;if(cl)$('#posPub').checked=!!S.posPublic;
  if(!S.user)privLock();
  renderCard();
 }
@@ -1898,6 +1909,17 @@ $("#lb").addEventListener("click",async()=>{
  sync(()=>SB.from('insect_logs').insert({user_id:CL.uid,d:l.date,pn:l.pn,ins:l.ins,memo:l.memo.slice(0,200),img:l.img||null}));
  questDone('diary');
 });
+// 회원 탈퇴: 맨 아래, '탈퇴' 입력 후 진행
+const quitShut=()=>{$('#quitForm').hidden=true;$('#quitOpen').hidden=false;$('#quitTxt').value='';$('#quitGo').disabled=true;$('#eQuit').textContent=''};
+$('#quitOpen').onclick=()=>{$('#quitForm').hidden=false;$('#quitOpen').hidden=true;$('#quitTxt').focus()};
+$('#quitNo').onclick=quitShut;
+$('#quitTxt').addEventListener('input',e=>{$('#quitGo').disabled=e.target.value.trim()!=='탈퇴'});
+$('#quitGo').onclick=async()=>{if($('#quitTxt').value.trim()!=='탈퇴'||!S.user)return;const B=$('#quitGo');B.disabled=true;
+ if(ON()){const {error}=await SB.rpc('delete_me');if(error){$('#eQuit').textContent=CL.msg(error);B.disabled=false;return}quitShut();await SB.auth.signOut();toast('탈퇴가 완료됐어요. 그동안 고마웠어요.');return}
+ const gone=x=>{if(x&&x.mine){x.nick='탈퇴한 회원';x.mine=false}};
+ (S.posts||[]).forEach(p=>{gone(p);(p.cm||[]).forEach(c=>{gone(c);(c.re||[]).forEach(gone)})});
+ const posts=S.posts,skin=S.skin;S={pots:[],logs:[],plogs:[],pos:null,pts:[],posts,env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{},skin};
+ quitShut();save();render();go('start');toast('탈퇴가 완료됐어요. 그동안 고마웠어요.')};
 $("#reset").addEventListener("click",e=>{const B=e.currentTarget;if(!B.dataset.sure){B.dataset.sure='1';B.textContent='한 번 더 누르면 모두 지워져요';setTimeout(()=>{delete B.dataset.sure;B.textContent='모든 기록 지우기'},3000);return}
  delete B.dataset.sure;B.textContent='모든 기록 지우기';
  if(ON()&&S.user){S.pots=[];S.logs=[];S.plogs=[];S.pos=null;render();sync(async()=>{await SB.from('pots').delete().eq('user_id',CL.uid);await SB.from('insect_logs').delete().eq('user_id',CL.uid);await SB.from('plant_logs').delete().eq('user_id',CL.uid);return SB.from('profiles').update({pos_la:null,pos_ln:null}).eq('id',CL.uid)}).then(()=>toast('화분, 화분 일지, 화분 위치를 지웠어요. 점수는 그대로예요.'));return}
@@ -2093,9 +2115,6 @@ if(ON()){
   $('#lNew').value='';$('#lReset').hidden=true;$('#lForm').hidden=false;$('#lTitle').textContent='로그인';toast('새 비밀번호로 바꿨어요');go('home')};
  $('#posPub').onchange=e=>{S.posPublic=e.target.checked;sync(()=>SB.from('profiles').update({pos_public:S.posPublic}).eq('id',CL.uid)).then(()=>CL.pullMap())};
  $('#adminLink').onclick=()=>{location.href='admin.html'};
- $('#delMe').onclick=async()=>{if(!confirm('탈퇴하면 화분, 곤충 기록, 점수, 구독 정보가 모두 지워지고 되돌릴 수 없어요. 탈퇴할까요?'))return;
-  if(prompt('확인을 위해 "탈퇴"라고 입력해 주세요')!=='탈퇴')return;
-  const {error}=await SB.rpc('delete_me');if(error){toast(CL.msg(error));return}await SB.auth.signOut();toast('탈퇴가 완료됐어요. 그동안 고마웠어요.')};
 }
 </script>
 </body>
