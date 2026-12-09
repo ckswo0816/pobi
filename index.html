@@ -1063,8 +1063,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <section id='dP' hidden>
 <h2>식물 기록</h2>
 <p class="sub">새싹, 꽃봉오리, 잎 상태처럼 식물이 자라는 모습을 사진과 함께 남겨 보세요.</p>
-<div class="row">
-<label>화분<select id="pp"></select></label>
+<label style="margin-top:4px">기록 종류<select id="pk"><option value="free">자유 기록</option><option value="leaf">잎 상태</option><option value="prune">마른 잎 정리</option><option value="soil">흙 상태</option><option value="sun">햇빛 환경</option><option value="flower">주변 꽃 관찰</option></select></label>
+<div class="row" style="margin-top:8px">
+<label id="ppL">화분<select id="pp"></select></label>
+<label id="pflL" hidden>꽃과 장소<input id="pfl" maxlength="40" placeholder="예: 불암산 입구 구절초"></label>
 <label>날짜<input id="pd" type="date"></label>
 </div>
 <label style="margin-top:8px">메모<textarea id="pm" maxlength="300" rows="3" placeholder="예: 첫 꽃봉오리가 맺혔어요. 잎 끝이 조금 말랐어요."></textarea></label>
@@ -1079,7 +1081,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h2>오늘 할 일</h2>
 <p class='sub' id='todoDate'></p>
 <div id='todoList' style='margin-top:8px'></div>
-<p class='leg'>하나 끝낼 때마다 10점. 직접 체크하는 게 아니라, 앱에서 해당 활동을 하면 자동으로 체크돼요.<br>할 일은 매일 새로 시작해요.</p>
+<p class='leg'>매일 고정 3개와 오늘의 랜덤 2개가 나와요. 하나 끝낼 때마다 10점.<br>직접 체크하는 게 아니라, 앱에서 해당 활동을 하면 자동으로 체크돼요.</p>
 </section>
 </div>
 
@@ -1385,20 +1387,42 @@ function gradeBonus(){if(ON()||!S.user)return;const e=earned(),g=GRADES[skinK()]
 const gradeIdx=()=>{if(!S.user)return 0;const e=earned(),g=GRADES[skinK()];let i=1;for(let j=1;j<g.length;j++)if(e>=g[j].min)i=j;return i};
 
 /* ===== 오늘 할 일 ===== */
-// 오늘 할 일(퀘스트). 직접 체크하지 않고, 앱에서 해당 행동을 하면 자동으로 체크돼요.
-// k: 서버(schema.sql의 quest_done 호출)와 같은 이름, how: 어떻게 하면 체크되는지, go: '하러 가기' 버튼이 여는 화면
-const TODO=[
- {k:'water',n:'화분에 물 주기',ic:'ic_water',how:"물 줄 날이 된 화분에서 '물 줬어요' 누르기",go:'pots'},
- {k:'watch',n:'곤충 방문 기록하기',ic:'ic_watch',how:'화분 일지에서 곤충 방문 기록 저장하기',go:'diary'},
- {k:'comment',n:'이웃 글에 댓글 남기기',ic:'ic_leafchk',how:'커뮤니티 글에 댓글이나 답글 쓰기',go:'comm'}];
+// 오늘 할 일(퀘스트). 직접 체크하지 않고, 앱에서 해당 활동을 하면 자동으로 체크돼요.
+// 매일 고정 3개 + 랜덤 2개. 랜덤은 회원과 날짜에 따라 정해져요(서버 schema.sql의 today_quests()와 같은 목록).
+// k: 서버와 같은 이름, how: 어떻게 하면 체크되는지, go: '하러 가기' 버튼이 여는 화면, pk: 식물 기록 종류
+const QUESTS={
+ diary:{n:'화분 일지 한 줄 남기기',ic:'ic_diary',how:'화분 일지에 곤충이나 식물 기록 저장하기',go:'diary'},
+ photo:{n:'커뮤니티에 화분 사진 자랑하기',ic:'ic_star',how:'사진을 붙여서 커뮤니티에 글 올리기',go:'comm'},
+ comment:{n:'이웃 글에 다정한 댓글 남기기',ic:'ic_chat',how:'커뮤니티 글에 댓글이나 답글 쓰기',go:'comm'},
+ water:{n:'목마른 화분에 물 주기',ic:'ic_water',how:"물 줄 날이 된 화분에서 '물 줬어요' 누르기. 오늘 물 줄 화분이 없으면 자동으로 완료돼요",go:'pots'},
+ leaf:{n:'잎 건강 살펴보기',ic:'ic_leafchk',how:"화분 일지 > 식물 기록에서 '잎 상태'로 기록하기",go:'diary',pk:1},
+ flower:{n:'동네 꽃 산책 기록',ic:'ic_flower',how:"산이나 공원에서 본 꽃을 '주변 꽃 관찰'로 기록하기",go:'diary',pk:1},
+ prune:{n:'마른 잎 정리하기',ic:'ic_sponge',how:"마른 잎을 정리하고 '마른 잎 정리'로 기록하기",go:'diary',pk:1},
+ soil:{n:'흙 촉촉함 체크',ic:'ic_pot',how:"흙을 만져 보고 '흙 상태'로 기록하기",go:'diary',pk:1},
+ sun:{n:'햇빛 자리 점검',ic:'ic_find',how:"화분이 받는 햇빛을 보고 '햇빛 환경'으로 기록하기",go:'diary',pk:1}};
+const Q_FIXED=['diary','photo','comment'],Q_RAND=['water','leaf','flower','prune','soil','sun'];
+// 식물 기록 종류 (화분 일지)
+const PKIND={free:'자유 기록',leaf:'잎 상태',prune:'마른 잎 정리',soil:'흙 상태',sun:'햇빛 환경',flower:'주변 꽃 관찰'};
+// 서버 없이 쓸 때의 랜덤 2개 (회원 닉네임과 날짜로 정해서 하루 동안 바뀌지 않음)
+const hashStr=t=>{let h=2166136261;for(const c of t){h^=c.codePointAt(0);h=Math.imul(h,16777619)>>>0}return h};
+const todayQ=()=>{const d=today();
+ let r=ON()&&S.user&&S.qday===d&&Array.isArray(S.qlist)?S.qlist.filter(k=>Q_RAND.includes(k)):null;
+ if(!r||r.length!==2){const seed=(S.user?S.user.nick:'guest')+d;r=Q_RAND.slice().sort((a,b)=>hashStr(seed+a)-hashStr(seed+b)).slice(0,2)}
+ return [...Q_FIXED,...r].map(k=>({k,...QUESTS[k],rand:Q_RAND.includes(k)}))};
 const todoNow=()=>{if(!S.todo||S.todo.date!==today())S.todo={date:today(),done:{},paid:{}};return S.todo};
-const todoLeft=()=>{const t=todoNow();return TODO.filter(x=>!t.done[x.k]).length};
+const todoLeft=()=>{const t=todoNow();return todayQ().filter(x=>!t.done[x.k]).length};
 // 행동을 하면 호출됨(사용자가 직접 체크할 수 없음). 서버 연결 시에는 서버가 같은 행동을 보고 따로 체크하고 점수를 줌
-function questDone(k){const t=todoNow(),q=TODO.find(x=>x.k===k);if(!q||t.done[k])return;t.done[k]=1;
+// 물 주기 퀘스트: 오늘 물 줄 화분이 없으면(버튼이 모두 잠겨 있으면) 자동 완료
+let WA_DAY=null;
+function waterAuto(){const t=todoNow();if(t.done.water||!todayQ().some(x=>x.k==='water'))return;if(S.pots.some(o=>dueOf(o)<=0))return;
+ if(ON()&&S.user){if(WA_DAY===today())return;WA_DAY=today();SB.rpc('water_auto').then(async r=>{if(!r.error&&r.data){toast('오늘은 물 줄 화분이 없어서 물 주기를 완료했어요');await CL.pullMine();render()}})}
+ else{t.done.water=1;if(!t.paid.water&&addPts('오늘 할 일: '+QUESTS.water.n,10))t.paid.water=1;save()}}
+function questDone(k){const t=todoNow(),q=todayQ().find(x=>x.k===k);if(!q||t.done[k])return;t.done[k]=1;
  if(!t.paid[k]&&addPts('오늘 할 일: '+q.n,10))t.paid[k]=1;save();renderTodo();renderToday();renderPts();renderCard()}
 function renderTodo(){const t=todoNow();
  $('#todoDate').textContent=`${today()}, ${todoLeft()?`${todoLeft()}개 남음`:'모두 끝냈어요!'}`;
- $('#todoList').innerHTML=TODO.map(x=>`<div class='todo${t.done[x.k]?' done':''}'><span class='tic' aria-hidden='true'>${img(x.ic)}</span><span class='tq'><span class='tn'>${x.n}</span><small class='sub'>${x.how}</small></span>${t.done[x.k]?`<b class='tok'>완료</b>`:`<button class='sm ghost' data-go='${x.go}'>하러 가기</button>`}</div>`).join('');}
+ waterAuto();
+ $('#todoList').innerHTML=todayQ().map(x=>`<div class='todo${t.done[x.k]?' done':''}'><span class='tic' aria-hidden='true'>${img(x.ic)}</span><span class='tq'><span class='tn'>${x.n}${x.rand?` <span class='tag'>오늘의 랜덤</span>`:''}</span><small class='sub'>${x.how}</small></span>${t.done[x.k]?`<b class='tok'>완료</b>`:`<button class='sm ghost' ${x.pk?`data-qgo='${x.k}'`:`data-go='${x.go}'`}>하러 가기</button>`}</div>`).join('');}
 
 /* ===== 출석 ===== */
 const streakOf=d=>{let n=0;while(S.att.includes(d)){n++;d=addDay(d,-1)}return n};
@@ -1560,10 +1584,12 @@ function renderDiary(){
  document.querySelectorAll('[data-dk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dk===DK));
  $('#dI').hidden=DK!=='i';$('#dP').hidden=DK!=='p';
  $('#pp').innerHTML=S.pots.map(o=>`<option value="${o.id}">${plant(o.pid).n}</option>`).join('')||`<option value="">화분을 먼저 추가하세요</option>`;
- const noPot=!S.pots.length;['#dNoPot1','#dNoPot2'].forEach(i=>$(i).hidden=!noPot);$('#lb').disabled=noPot;$('#pb').disabled=noPot;
+ const noPot=!S.pots.length,fl=$('#pk').value==='flower';$('#dNoPot1').hidden=!noPot;$('#lb').disabled=noPot;$('#dNoPot2').hidden=!noPot||fl;$('#pb').disabled=noPot&&!fl;$('#ppL').hidden=fl;$('#pflL').hidden=!fl;
+ // 오늘의 퀘스트 기록 종류 표시
+ const tq=todayQ().filter(x=>x.pk).map(x=>x.k);document.querySelectorAll('#pk option').forEach(o=>o.textContent=PKIND[o.value]+(tq.includes(o.value)?' ⭐ 오늘 할 일':''));
  if(!$('#pd').value)$('#pd').value=today();$('#pd').max=today();
  const L=S.plogs.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id);
- $('#plogs').innerHTML=L.length?`<p class="sub" style="margin-top:12px">식물 기록 ${L.length}개</p>`+L.map(l=>`<div class="dcard"><div class="dh"><div><b>${esc(l.pn)}</b> <span class="sub">${l.date}</span></div><button class="sm ghost" data-pldel="${l.id}">삭제</button></div>${l.memo?`<p>${esc(l.memo)}</p>`:''}${l.img?`<img class='dimg' src='${l.img}' alt='${esc(l.pn)} 기록 사진' loading='lazy'>`:''}</div>`).join(''):
+ $('#plogs').innerHTML=L.length?`<p class="sub" style="margin-top:12px">식물 기록 ${L.length}개</p>`+L.map(l=>`<div class="dcard"><div class="dh"><div><b>${esc(l.pn)}</b> ${l.kind&&l.kind!=='free'?`<span class="tag">${PKIND[l.kind]||''}</span> `:''}<span class="sub">${l.date}</span></div><button class="sm ghost" data-pldel="${l.id}">삭제</button></div>${l.memo?`<p>${esc(l.memo)}</p>`:''}${l.img?`<img class='dimg' src='${l.img}' alt='${esc(l.pn)} 기록 사진' loading='lazy'>`:''}</div>`).join(''):
  `<p class="empty">아직 식물 기록이 없어요. 오늘의 화분 모습을 남겨 보세요.</p>`;
 }
 function renderLogs(){
@@ -1719,6 +1745,7 @@ document.addEventListener("click",e=>{
  if(b=C('[data-msave]')){const [k,id]=b.dataset.msave.split(':');b.disabled=true;mSave(k,+id,document.querySelector('[data-mtext]').value);return}
  if(b=C('[data-mdel]')){const [k,id]=b.dataset.mdel.split(':');mDel(k,+id);return}
  if(b=C('[data-dk]')){DK=b.dataset.dk;renderDiary()}
+ if(b=C('[data-qgo]')){DK='p';$('#pk').value=b.dataset.qgo;go('diary');renderDiary();return}
  if(b=C('[data-ildel]')){if(!confirm('이 곤충 방문 기록을 지울까요?'))return;const id=+b.dataset.ildel;S.logs=S.logs.filter(x=>x.id!==id);save();render();sync(()=>SB.from('insect_logs').delete().eq('id',id))}
  if(b=C('[data-pldel]')){if(!confirm('이 식물 기록을 지울까요?'))return;const id=+b.dataset.pldel;S.plogs=S.plogs.filter(x=>x.id!==id);save();render();sync(()=>SB.from('plant_logs').delete().eq('id',id))}
  if(b=C('[data-open]')){const id=+b.dataset.open;RE=null;if(OPEN===id)OPEN=null;else{OPEN=id;S.posts.find(x=>x.id===id).views++;save();if(ON())SB.rpc('view_post',{pid:id}).then(()=>{})}renderFeed();renderMy()}
@@ -1741,31 +1768,37 @@ $("#lb").addEventListener("click",async()=>{
  ptsOnce('log','첫 곤충 방문 기록',100);
  $('#lm').value='';$('#lf').value='';save();render();
  sync(()=>SB.from('insect_logs').insert({user_id:CL.uid,d:l.date,pn:l.pn,ins:l.ins,memo:l.memo.slice(0,200),img:l.img||null}));
- questDone('watch');
+ questDone('diary');
 });
 $("#reset").addEventListener("click",e=>{const B=e.currentTarget;if(!B.dataset.sure){B.dataset.sure='1';B.textContent='한 번 더 누르면 모두 지워져요';setTimeout(()=>{delete B.dataset.sure;B.textContent='모든 기록 지우기'},3000);return}
  delete B.dataset.sure;B.textContent='모든 기록 지우기';
  if(ON()&&S.user){S.pots=[];S.logs=[];S.plogs=[];S.pos=null;render();sync(async()=>{await SB.from('pots').delete().eq('user_id',CL.uid);await SB.from('insect_logs').delete().eq('user_id',CL.uid);await SB.from('plant_logs').delete().eq('user_id',CL.uid);return SB.from('profiles').update({pos_la:null,pos_ln:null}).eq('id',CL.uid)}).then(()=>toast('화분, 화분 일지, 화분 위치를 지웠어요. 점수는 그대로예요.'));return}
  S={user:S.user,guest:S.guest,skin:S.skin,pots:[],logs:[],plogs:[],pos:null,pts:[],posts:seed(),env:{space:'베란다',sun:'양지',lvl:'쉬움'},att:[],todo:null,spent:[],sub:null,flags:{}};save();render();toast('모든 기록을 지웠어요')});
 function shrink(f,mx=320){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.7))};im.onerror=()=>r(null);im.src=fr.result};fr.onerror=()=>r(null);fr.readAsDataURL(f)})}
+$('#pk').addEventListener('change',renderDiary);
 $('#pb').addEventListener('click',async()=>{
- const o=S.pots.find(x=>x.id==$('#pp').value);if(!o){toast('화분을 먼저 추가해 주세요','find',true);return}
+ const kind=$('#pk').value,fl=kind==='flower';
+ const o=fl?null:S.pots.find(x=>x.id==$('#pp').value);if(!fl&&!o){toast('화분을 먼저 추가해 주세요','find',true);return}
+ const fn=$('#pfl').value.trim();if(fl&&!fn){$('#pfl').focus();toast('어떤 꽃을 어디서 봤는지 적어 주세요');return}
  const memo=$('#pm').value.trim(),f=$('#pf').files[0];if(!memo&&!f){$('#pm').focus();toast('메모나 사진 중 하나는 남겨 주세요');return}
  let d=$('#pd').value||today();if(d>today())d=today();
  const B=$('#pb');B.disabled=true;
- const l={id:Date.now(),date:d,pot:o.id,pn:plant(o.pid).n,memo:memo.slice(0,300)};if(f)l.img=await shrink(f,640);
+ const l={id:Date.now(),date:d,kind,pot:o?o.id:null,pn:(fl?fn:plant(o.pid).n).slice(0,40),memo:memo.slice(0,300)};if(f)l.img=await shrink(f,640);
  S.plogs.push(l);if(!save()&&l.img){delete l.img;save();toast('기기 저장 공간이 부족해 사진 없이 저장했어요. 가입하면 사진도 서버에 저장돼요.')}
- $('#pm').value='';$('#pf').value='';B.disabled=false;render();toast('식물 기록을 남겼어요');
- sync(()=>SB.from('plant_logs').insert({user_id:CL.uid,d:l.date,pot_id:o.id,pn:l.pn,memo:l.memo,img:l.img||null}));
+ $('#pm').value='';$('#pf').value='';$('#pfl').value='';B.disabled=false;
+ if(d===today()){questDone('diary');if(QUESTS[kind])questDone(kind)}
+ render();toast('식물 기록을 남겼어요');
+ sync(()=>SB.from('plant_logs').insert({user_id:CL.uid,d:l.date,kind,pot_id:l.pot,pn:l.pn,memo:l.memo,img:l.img||null}));
 });
 const clearPic=()=>{CIMG=null;$('#cf').value='';$('#cpv').hidden=true;$('#cpi').removeAttribute('src')};
 $('#cf').addEventListener('change',async e=>{const f=e.target.files[0];CIMG=f?await shrink(f):null;if(CIMG){$('#cpi').src=CIMG;$('#cpv').hidden=false}else clearPic()});
 $('#cpx').addEventListener('click',clearPic);
 $('#cb').addEventListener('click',()=>{const v=$('#cm').value.trim();if(!v){$('#cm').focus();return}
  if(ON()){if(needUser('글쓰기'))return;const B=$('#cb');B.disabled=true;ptsOnce('post','첫 게시글',100);
-  SB.from('posts').insert({topic:$('#ct').value,text:v.slice(0,500),img:CIMG||null}).then(async r=>{B.disabled=false;if(r.error){toast(CL.msg(r.error));return}clearPic();SORT='new';$('#cm').value='';await Promise.all([CL.pullFeed(),CL.pullMine()]);render()});return}
+  const hadImg=!!CIMG;SB.from('posts').insert({topic:$('#ct').value,text:v.slice(0,500),img:CIMG||null}).then(async r=>{B.disabled=false;if(r.error){toast(CL.msg(r.error));return}if(hadImg)questDone('photo');clearPic();SORT='new';$('#cm').value='';await Promise.all([CL.pullFeed(),CL.pullMine()]);render()});return}
  const np={id:Date.now(),nick:me(),mine:true,topic:$('#ct').value,text:v,likes:0,views:0,liked:false,date:today(),cm:[]};if(CIMG)np.img=CIMG;S.posts.unshift(np);
  if(!save()&&np.img){delete np.img;toast('사진이 커서 저장하지 못했어요. 사진 없이 올렸습니다.')}
+ if(np.img)questDone('photo');
  clearPic();SORT='new';ptsOnce('post','첫 게시글',100);
  $('#cm').value='';save();render()});
 ['#lyF','#lyI'].forEach(i=>$(i).addEventListener('change',renderMap));

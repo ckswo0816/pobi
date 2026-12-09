@@ -204,7 +204,7 @@ create or replace function public.on_insect_log() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.award(new.user_id, 'firstlog', '첫 곤충 방문 기록', 100);
-  if new.d = public.kst_today() then perform public.quest_done(new.user_id, 'watch'); end if;
+  if new.d = public.kst_today() then perform public.quest_done(new.user_id, 'diary'); end if;
   return new;
 end $$;
 drop trigger if exists on_insect_log on public.insect_logs;
@@ -243,8 +243,30 @@ create trigger on_attendance after insert on public.attendance
 
 create or replace function public.quest_name(k text) returns text
 language sql immutable as $$
-  select case k when 'water' then '화분에 물 주기' when 'watch' then '곤충 방문 기록하기'
-                when 'comment' then '이웃 글에 댓글 남기기' else k end
+  select case k
+    when 'diary'   then '화분 일지 한 줄 남기기'
+    when 'photo'   then '커뮤니티에 화분 사진 자랑하기'
+    when 'comment' then '이웃 글에 다정한 댓글 남기기'
+    when 'water'   then '목마른 화분에 물 주기'
+    when 'leaf'    then '잎 건강 살펴보기'
+    when 'flower'  then '동네 꽃 산책 기록'
+    when 'prune'   then '마른 잎 정리하기'
+    when 'soil'    then '흙 촉촉함 체크'
+    when 'sun'     then '햇빛 자리 점검'
+    when 'watch'   then '곤충 방문 기록하기'
+    else k end
+$$;
+
+-- 오늘의 퀘스트: 고정 3개 + 랜덤 2개 (회원과 날짜로 정해져 하루 동안 같음)
+create or replace function public.today_quests(uid uuid) returns text[]
+language sql stable as $$
+  select array['diary','photo','comment'] ||
+         array(select k from unnest(array['water','leaf','flower','prune','soil','sun']) as k
+               order by md5(uid::text || public.kst_today()::text || k) limit 2)
+$$;
+create or replace function public.my_quests() returns text[]
+language sql stable security definer set search_path = public as $$
+  select case when auth.uid() is null then null else public.today_quests(auth.uid()) end
 $$;
 
 create table if not exists public.todo_logs (
@@ -271,15 +293,40 @@ create trigger on_todo after insert on public.todo_logs
   for each row execute function public.on_todo();
 
 -- 오늘 할 일(퀘스트)은 회원이 직접 체크할 수 없고, 아래 행동을 하면 서버가 자동으로 체크함
---   water   : 내 화분에서 '물 줬어요' (pots.last를 오늘로)
---   watch   : 곤충 방문 기록 저장 (insect_logs 추가)
+--   diary   : 화분 일지 기록 (insect_logs 또는 plant_logs 추가)
+--   photo   : 사진을 붙인 커뮤니티 글 (posts 추가, img 있음)
 --   comment : 커뮤니티 댓글이나 답글 (comments 추가)
--- 퀘스트를 바꿀 때는 quest_name()과 아래 트리거, 사이트 main.js의 TODO 목록을 같이 바꿔요.
+--   water   : '물 줬어요' (pots.last를 오늘로) 또는 물 줄 화분이 없으면 water_auto()
+--   leaf, flower, prune, soil, sun : 그 종류로 식물 기록 (plant_logs.kind)
+-- 퀘스트를 바꿀 때는 quest_name(), today_quests(), 아래 트리거, 사이트 main.js의 QUESTS를 같이 바꿔요.
 create or replace function public.quest_done(uid uuid, k text) returns void
 language sql security definer set search_path = public as $$
-  insert into public.todo_logs (user_id, d, kind) values (uid, public.kst_today(), k)
+  insert into public.todo_logs (user_id, d, kind)
+  select uid, public.kst_today(), k where k = any(public.today_quests(uid))
   on conflict do nothing
 $$;
+
+-- 식물별 물 주기 간격(일). 사이트 pobi-data.js의 식물 목록과 같게
+create table if not exists public.plant_water (pid int primary key, w int not null);
+insert into public.plant_water (pid, w) values (1,4), (2,3), (4,4), (5,3), (7,5), (8,4)
+on conflict (pid) do update set w = excluded.w;
+alter table public.plant_water enable row level security;
+drop policy if exists "물주기 간격 보기" on public.plant_water;
+create policy "물주기 간격 보기" on public.plant_water for select using (true);
+
+-- 물 주기 퀘스트: 오늘 물 줄 화분이 하나도 없으면 자동 완료 (true면 완료 처리됨)
+create or replace function public.water_auto() returns boolean
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null or not ('water' = any(public.today_quests(uid))) then return false; end if;
+  if exists (select 1 from public.pots po left join public.plant_water w on w.pid = po.pid
+             where po.user_id = uid and po.last + coalesce(w.w, 3) <= public.kst_today()) then
+    return false;
+  end if;
+  perform public.quest_done(uid, 'water');
+  return true;
+end $$;
 revoke execute on function public.quest_done(uuid, text) from public, anon, authenticated;
 
 create or replace function public.on_pot_water() returns trigger
@@ -519,6 +566,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.user_id is not null and not new.is_example then
     perform public.award(new.user_id, 'firstpost', '첫 게시글', 100);
+    if new.img is not null then perform public.quest_done(new.user_id, 'photo'); end if;
   end if;
   return new;
 end $$;
@@ -728,7 +776,7 @@ create policy "신고 보기"    on public.reports for select using (reporter = 
 create policy "신고 처리"    on public.reports for update using (public.is_admin());
 
 -- 함수 실행 권한
-grant execute on function public.buy(text), public.sub_tick(), public.delete_me(),
+grant execute on function public.buy(text), public.sub_tick(), public.delete_me(), public.my_quests(), public.water_auto(),
   public.admin_users(), public.admin_adjust(uuid,int,text), public.admin_stats() to authenticated;
 grant execute on function public.view_post(bigint), public.public_pots(), public.is_admin(),
   public.balance(uuid), public.kst_today() to anon, authenticated;
@@ -768,7 +816,23 @@ create table if not exists public.plant_logs (
   img        text check (img is null or char_length(img) <= 300000),   -- 줄인 사진(약 640px)
   created_at timestamptz not null default now()
 );
+alter table public.plant_logs add column if not exists kind text not null default 'free';
+alter table public.plant_logs drop constraint if exists plant_logs_kind_check;
+alter table public.plant_logs add constraint plant_logs_kind_check check (kind in ('free','leaf','prune','soil','sun','flower'));
 alter table public.plant_logs enable row level security;
+
+create or replace function public.on_plant_log() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.d = public.kst_today() then
+    perform public.quest_done(new.user_id, 'diary');
+    if new.kind <> 'free' then perform public.quest_done(new.user_id, new.kind); end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_plant_log on public.plant_logs;
+create trigger on_plant_log after insert on public.plant_logs
+  for each row execute function public.on_plant_log();
 drop policy if exists "본인 일지 보기" on public.plant_logs;
 drop policy if exists "본인 일지 쓰기" on public.plant_logs;
 drop policy if exists "본인 일지 수정" on public.plant_logs;
