@@ -62,7 +62,8 @@ details.fold>summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--i
 .gbadge{width:22px;height:22px;vertical-align:-5px;margin-left:3px;image-rendering:pixelated;object-fit:contain}
 .nickrow .gbadge{width:28px;height:28px;vertical-align:-7px}
 .rg{margin:14px 0 2px;font-size:14px;color:inherit;opacity:.8;font-weight:400}
-.rules .item{padding:7px 0;font-size:14px;align-items:center;color:inherit;border-color:rgba(127,127,127,.3)}
+.rules .item small{display:block;font-size:12px;opacity:.75;line-height:1.4}
+.rules .item{padding:6px 0;font-size:14px;align-items:center;color:inherit;border-color:rgba(127,127,127,.3)}
 .rules .item b{white-space:nowrap}
 .today .rules .item b{color:var(--pollen)}
 .today details.fold>summary{color:inherit}
@@ -944,7 +945,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <section class="today" aria-live="polite">
 <h2>내 리워드</h2><div style='display:flex;gap:12px;align-items:center'><span id='hSprite'></span><div style='flex:1'><div class='pts'><span id='pts'>0</span>점</div><p id='pgr' class='sub'></p></div></div><div class='bar'><i id='pbar'></i></div><p id='pnext' class='sub'></p><details class='ledbox' style='margin-top:8px'><summary class='sub' style='cursor:pointer'>세부 내역 보기</summary><div id='led' class='led'></div></details>
 <p class='sub' style='margin-top:8px'>오늘 할 일: <span id='today'></span></p><div class='row' style='margin-top:8px'><button class='sm' data-go='todo' style='background:var(--pollen);color:#16302A'>오늘 할 일 열기</button><button class='sm' data-go='att' style='background:transparent;color:inherit;border:1px solid currentColor'>출석 체크</button></div>
-<details class='fold' style='margin-top:10px'><summary>적립 기준 보기</summary><h4 class='rg'>매일</h4><div class='perks rules'><div class='item'><span>출석 체크</span><b>+5점</b></div><div class='item'><span>연속 출석 7일째</span><b>+10점</b></div><div class='item'><span>연속 출석 15일째</span><b>+15점</b></div><div class='item'><span>연속 출석 30일째</span><b>+20점</b></div><div class='item'><span>오늘 할 일 1개 완료</span><b>+10점</b></div></div><h4 class='rg'>처음 한 번</h4><div class='perks rules'><div class='item'><span>첫 곤충 방문 기록</span><b>+100점</b></div><div class='item'><span>첫 게시글</span><b>+100점</b></div><div class='item'><span>첫 댓글</span><b>+100점</b></div></div><h4 class='rg'>커뮤니티</h4><div class='perks rules'><div class='item'><span>댓글 1개 (첫 댓글 이후)</span><b>+5점</b></div></div><h4 class='rg'>화분 키트 구독</h4><div class='perks rules'><div class='item'><span>첫 구독</span><b>+1,000점</b></div><div class='item'><span>구독 중 매달</span><b>+300점</b></div><div class='item'><span>1년 6개월부터 3개월마다</span><b>+300점</b></div><div class='item'><span>2년부터 3개월마다</span><b>+500점</b></div></div><h4 class='rg'>등급 달성 보너스</h4><div class='perks rules'><div class='item'><span>일벌 (5,000점)</span><b>+500점</b></div><div class='item'><span>숫벌 (10,000점)</span><b>+3,500점</b></div><div class='item'><span>여왕벌 (25,000점)</span><b>+5,000점</b></div></div><p class='sub' style='margin-top:8px'>점수는 회원만 쌓여요. 나비 테마는 번데기, 노랑나비, 호랑나비 등급에 같은 보너스를 드려요.</p></details>
+<details class='fold' style='margin-top:10px'><summary>적립 기준 보기</summary><div class='perks rules'><div class='item'><span>출석<small>연속 7일 +10, 15일 +15, 30일 +20</small></span><b>+5</b></div><div class='item'><span>오늘 할 일 1개</span><b>+10</b></div><div class='item'><span>첫 곤충 기록, 첫 글, 첫 댓글<small>각각</small></span><b>+100</b></div><div class='item'><span>댓글<small>첫 댓글 이후 1개마다</small></span><b>+5</b></div><div class='item'><span>화분 키트 구독<small>시작 +1,000, 1년 6개월부터 3개월마다 +300, 2년부터 +500</small></span><b>매달 +300</b></div><div class='item'><span>등급 달성<small>일벌 +500, 숫벌 +3,500, 여왕벌 +5,000</small></span><b>보너스</b></div></div><p class='sub' style='margin-top:6px'>점수는 회원만 쌓여요.</p></details>
 </section>
 
 <section>
