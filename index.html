@@ -947,7 +947,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <label>재배 환경<select id='sSpace'><option>베란다</option><option>옥상</option><option>창가</option><option>마당</option></select></label>
 <label id='sFloorL'>층수<input id='sFloor' type='number' min='1' max='99' inputmode='numeric' placeholder='예: 7'><span class='err' id='eFloor'></span></label>
 <label>햇빛<select id='sSun'><option>양지</option><option>반양지</option><option>음지</option></select></label>
-<div class='pickf'><span class='plab'>동네(선택)</span><input id='sDong' type='hidden'><button type='button' class='pickbtn' data-pick='sDong'>시/도, 시/군/구 고르기</button></div>
+<div class='pickf'><span class='plab'>동네</span><input id='sDong' type='hidden'><button type='button' class='pickbtn' data-pick='sDong'>시/도, 시/군/구 고르기</button><span class='err' id='eDong'></span></div>
 <label class='chk'><input type='checkbox' id='sTerms'><span>(필수) 서비스 이용약관과 개인정보 수집 및 이용에 동의합니다. (약관 내용은 가정)</span></label><span class='err' id='eTerms'></span>
 <label class='chk'><input type='checkbox' id='sLoc'><span>(선택) 대략적인 위치를 지도에 표시하는 데 동의합니다.</span></label>
 <button id='sGo'>가입 완료</button>
@@ -1562,7 +1562,7 @@ const wIdx=el=>Math.max(0,Math.min(el.querySelectorAll('.witem').length-1,Math.r
 function wMark(el){const i=wIdx(el);el.querySelectorAll('.witem').forEach((x,j)=>x.classList.toggle('on',j===i))}
 const pickVal=()=>{const r=RG[wIdx($('#wSido'))],g=r.g[wIdx($('#wSgg'))];return r.g.length===1?r.n:`${r.n} ${g}`};
 function pickLabel(id){const v=$('#'+id).value,b=document.querySelector(`[data-pick='${id}']`);if(b)b.textContent=v||'시/도, 시/군/구 고르기'}
-function openPick(id){PK.t=id;const cur=$('#'+id).value,r=sidoOf(cur)||RG[0],si=RG.indexOf(r),gi=Math.max(0,r.g.indexOf(sggOf(cur)));
+function openPick(id){PK.t=id;$('#pkClr').hidden=id==='sDong';const cur=$('#'+id).value,r=sidoOf(cur)||RG[0],si=RG.indexOf(r),gi=Math.max(0,r.g.indexOf(sggOf(cur)));
  $('#pick').hidden=false;wFill($('#wSido'),RG.map(x=>x.n),si);PK.si=si;wFill($('#wSgg'),r.g,gi);$('#wSido').focus()}
 const closePick=()=>{$('#pick').hidden=true;const b=document.querySelector(`[data-pick='${PK.t}']`);if(b)b.focus()};
 function wheelInit(el,onSet){let t,drag=null,moved=false;
@@ -1577,7 +1577,7 @@ function wheelInit(el,onSet){let t,drag=null,moved=false;
 wheelInit($('#wSido'),i=>{if(i!==PK.si){PK.si=i;wFill($('#wSgg'),RG[i].g,0)}});
 wheelInit($('#wSgg'));
 document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>openPick(b.dataset.pick)));
-$('#pkOk').onclick=()=>{$('#'+PK.t).value=pickVal();pickLabel(PK.t);closePick()};
+$('#pkOk').onclick=()=>{$('#'+PK.t).value=pickVal();pickLabel(PK.t);if(PK.t==='sDong')setErr('#eDong','');closePick()};
 $('#pkClr').onclick=()=>{$('#'+PK.t).value='';pickLabel(PK.t);closePick()};
 $('#pkNo').onclick=closePick;
 $('#pick').addEventListener('click',e=>{if(e.target.id==='pick')closePick()});
@@ -2117,6 +2117,7 @@ floorUI();$('#sSpace').onchange=floorUI;
 $('#sGo').onclick=()=>{
  const nick=$('#sNick').value,space=$('#sSpace').value,fv=$('#sFloor').value.trim(),mail=$('#sMail').value.trim(),pw=$('#sPw').value;let ok=true;
  ok=setErr('#eFloor',hasFloor(space)&&!/^[1-9]\d?$/.test(fv)?'층수를 1~99 사이 숫자로 입력해 주세요.':'')&&ok;
+ ok=setErr('#eDong',$('#sDong').value.trim()?'':'동네를 골라 주세요. 지역에 맞는 식물을 추천하는 데 써요.')&&ok;
  ok=setErr('#eMail',/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)?'':'이메일 형식을 확인해 주세요.')&&ok;
  ok=setErr('#ePw',/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(pw)?'':'영문과 숫자를 포함해 8자 이상 입력해 주세요.')&&ok;
  ok=setErr('#ePw2',pw===$('#sPw2').value?'':'비밀번호가 서로 달라요.')&&ok;
