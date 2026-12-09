@@ -548,6 +548,17 @@ create or replace view public.post_feed with (security_invoker = true) as
          (select count(*) from public.post_likes l where l.post_id = p.id)::int as likes
   from public.posts p;
 
+-- 작성자 등급 뱃지 (닉네임 옆 아이콘): 테마와 등급 번호만 공개 (1=알 ... 5=여왕벌)
+create or replace function public.badges(uids uuid[]) returns table (id uuid, skin text, g int)
+language sql stable security definer set search_path = public as $$
+  select pr.id, pr.skin,
+         1 + (s.e >= 2000)::int + (s.e >= 5000)::int + (s.e >= 10000)::int + (s.e >= 25000)::int
+  from public.profiles pr
+  cross join lateral (select coalesce(sum(l.p), 0) as e from public.point_ledger l where l.user_id = pr.id) s
+  where pr.id = any(uids[1:500])
+$$;
+grant execute on function public.badges(uuid[]) to anon, authenticated;
+
 -- ---------------------------------------------------------------------
 -- 7. 이웃 지도: 공개한 화분 위치 (약 100m 단위로 흐리게, 닉네임 없음)
 -- ---------------------------------------------------------------------
