@@ -26,9 +26,9 @@ const CL={
  async pullMine(){
   if(!SB||!CL.uid)return;
   const u=CL.uid;
-  const [pr,po,lg,at,td,le,od,sb,ad,pl,pk,qq]=await Promise.all([
+  let [pr,po,lg,at,td,le,od,sb,ad,pl,pk,qq]=await Promise.all([
    SB.from('profiles').select('*').eq('id',u).maybeSingle(),
-   SB.from('pots').select('id,pid,last').eq('user_id',u).order('id'),
+   SB.from('pots').select('id,pid,last,name').eq('user_id',u).order('id'),
    SB.from('insect_logs').select('id,d,pn,ins,memo,img').eq('user_id',u).order('id'),
    SB.from('attendance').select('d').eq('user_id',u).order('d'),
    SB.from('todo_logs').select('kind').eq('user_id',u).eq('d',today()),
@@ -39,13 +39,15 @@ const CL={
    SB.from('plant_logs').select('id,d,kind,pot_id,pn,memo,img').eq('user_id',u).order('id'),
    SB.from('perks').select('name,status,created_at').eq('user_id',u).order('id'),
    SB.rpc('my_quests')]);
+  // 화분 이름 칸이 아직 DB에 없으면(schema.sql 실행 전) 이름 없이 다시 불러옴
+  if(po.error)po=await SB.from('pots').select('id,pid,last').eq('user_id',u).order('id');
   const p=pr.data;if(!p)return;
   const email=(CL.session&&CL.session.user&&CL.session.user.email)||'';
   S.user={id:u,nick:p.nick,email,dong:p.dong||'',loc:p.loc_ok,joined:p.joined,banned:p.banned};
   S.guest=false;
-  S.env={space:p.space,floor:p.floor,sun:p.sun,lvl:p.lvl};S.skin=p.skin;
+  S.env={space:p.space,floor:p.floor,sun:p.sun,lvl:p.lvl,season:(S.env&&S.env.season)||'전체'};S.skin=p.skin;
   S.pos=p.pos_la!=null?{la:p.pos_la,ln:p.pos_ln}:null;S.posPublic=p.pos_public;
-  S.pots=(po.data||[]).filter(o=>plant(o.pid)).map(o=>({id:o.id,pid:o.pid,last:o.last}));
+  S.pots=(po.data||[]).filter(o=>plant(o.pid)).map(o=>({id:o.id,pid:o.pid,last:o.last,name:o.name||null}));
   S.logs=(lg.data||[]).map(l=>({id:l.id,date:l.d,pn:l.pn,ins:l.ins,memo:l.memo||'',img:l.img||undefined}));
   S.plogs=(pl.data||[]).map(l=>({id:l.id,date:l.d,kind:l.kind||'free',pot:l.pot_id,pn:l.pn,memo:l.memo||'',img:l.img||undefined}));
   S.att=(at.data||[]).map(x=>x.d);
@@ -55,11 +57,18 @@ const CL={
   S.todo={date:today(),done,paid};
   S.pts=(le.data||[]).map(x=>({date:x.d,why:x.why,p:x.p}));
   S.spent=(od.data||[]).filter(o=>o.status!=='취소').map(o=>({date:o.d,item:o.item_name,cost:o.cost,status:o.status}));
-  const s=sb.data;S.sub=s&&s.active?{start:s.start,first:s.first,cyc:s.cyc,term:s.term||3,pot:s.pot!==false,nut:s.nut,can:s.can,price:s.price,addr:s.addr,memo:s.memo,name:s.name,phone:s.phone,paidM:s.paid_m}:null;
+  const s=sb.data;S.sub=s&&s.active?{start:s.start,first:s.first,cyc:s.cyc,term:s.term||3,pot:s.pot!==false,nut:s.nut,can:s.can,price:s.price,addr:s.addr,addr2:s.addr2||'',memo:s.memo,name:s.name,phone:s.phone,paidM:s.paid_m}:null;
   S.flags={log:keys.has('firstlog')?1:0,post:keys.has('firstpost')?1:0,cmt:keys.has('firstcmt')?1:0,kit:keys.has('kit')?1:0};
   S.gifts=(pk.data||[]).map(x=>({date:String(x.created_at).slice(0,10),name:x.name,status:x.status}));
   CL.admin=!!ad.data;
+  CL.saveCache();
  },
+ // 새로고침해도 로그인 화면이 바로 보이도록, 내 정보 일부를 이 기기에 잠깐 저장 (사진은 빼고)
+ CACHE:'pobi_cloud_cache',
+ saveCache(){try{if(!CL.uid||!S.user)return;const c=Object.assign({},S,{posts:[],logs:(S.logs||[]).map(l=>Object.assign({},l,{img:undefined})),plogs:(S.plogs||[]).map(l=>Object.assign({},l,{img:undefined}))});localStorage.setItem(CL.CACHE,JSON.stringify({uid:CL.uid,admin:CL.admin,S:c}))}catch(e){}},
+ loadCache(){try{return JSON.parse(localStorage.getItem(CL.CACHE)||'null')}catch(e){return null}},
+ clearCache(){try{localStorage.removeItem(CL.CACHE)}catch(e){}},
+ hasSession(){try{const ref=new URL(POBI_CFG.url).hostname.split('.')[0];return !!localStorage.getItem(`sb-${ref}-auth-token`)}catch(e){return false}},
  // 커뮤니티 글 목록 (비회원도 읽기 가능)
  async pullFeed(){
   if(!SB)return;

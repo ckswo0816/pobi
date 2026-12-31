@@ -60,11 +60,12 @@ begin
   while exists (select 1 from public.profiles where nick = n) loop
     n := left(n, 26) || floor(random()*900+100)::int;
   end loop;
-  insert into public.profiles (id, nick, dong, loc_ok, space, floor, sun, skin)
+  insert into public.profiles (id, nick, dong, loc_ok, pos_public, space, floor, sun, skin)
   values (
     new.id, n,
     left(coalesce(m->>'dong', ''), 40),
     coalesce((m->>'loc_ok')::boolean, false),
+    coalesce((m->>'loc_ok')::boolean, false),   -- 가입 때 위치 공개에 동의하면 바로 공개
     coalesce(nullif(m->>'space', ''), '베란다'),
     nullif(m->>'floor', '')::int,
     coalesce(nullif(m->>'sun', ''), '양지'),
@@ -135,22 +136,8 @@ language sql security definer set search_path = public as $$
 $$;
 revoke execute on function public.award(uuid, text, text, int) from public, anon, authenticated;
 
--- 체험하기: 구독 중인 회원만 50,000점을 한 번 받음
-create or replace function public.trial_points() returns int
-language plpgsql security definer set search_path = public as $$
-declare uid uuid := auth.uid(); n int;
-begin
-  if uid is null or not public.is_active() then raise exception '회원만 체험할 수 있어요'; end if;
-  if not exists (select 1 from public.subscriptions where user_id = uid and active) then
-    raise exception '구독 회원만 체험할 수 있어요. 구독하고 와 주세요!';
-  end if;
-  insert into public.point_ledger (user_id, key, why, p) values (uid, 'trial', '체험하기 포인트', 50000)
-  on conflict (user_id, key) do nothing;
-  get diagnostics n = row_count;
-  return n;
-end $$;
-revoke execute on function public.trial_points() from public, anon;
-grant execute on function public.trial_points() to authenticated;
+-- 체험하기(50,000점) 기능은 없앰
+drop function if exists public.trial_points();
 
 -- 실물 혜택(쿠폰, 입장권, 굿즈 등) 지급 목록. 운영자가 관리자 페이지에서 발송 상태를 바꿔요
 create table if not exists public.perks (
@@ -205,6 +192,8 @@ create table if not exists public.pots (
   last       date not null default public.kst_today(),  -- 마지막 물 준 날
   created_at timestamptz not null default now()
 );
+-- 화분 이름 (내가 붙이는 별명, 12자까지)
+alter table public.pots add column if not exists name text check (name is null or char_length(name) <= 12);
 
 create table if not exists public.insect_logs (
   id         bigint generated always as identity primary key,
@@ -368,7 +357,7 @@ create table if not exists public.shop_items (
 );
 insert into public.shop_items (id, n, cost) values
   ('wrap','밀랍랩 3종 세트',8000), ('coffee','커피 쿠폰',2000), ('eco','친환경 수세미',5000),
-  ('nutri','식물 영양제',2000), ('can','미니 물뿌리개',1500)
+  ('nutri','식물 영양제 4개 세트',2000), ('can','미니 물뿌리개',1500)
 on conflict (id) do nothing;
 -- 2026-12 가격 변경 (예전 가격 그대로일 때만 바꿈. 관리자 페이지에서 바꾼 값은 유지)
 update public.shop_items set cost = 8000 where id = 'wrap'   and cost = 800;
@@ -376,6 +365,7 @@ update public.shop_items set cost = 2000 where id = 'coffee' and cost = 1500;
 update public.shop_items set cost = 5000 where id = 'eco'    and cost = 600;
 update public.shop_items set cost = 2000 where id = 'nutri'  and cost = 1000;
 update public.shop_items set cost = 1500 where id = 'can'    and cost = 2000;
+update public.shop_items set n = '식물 영양제 4개 세트' where id = 'nutri';
 
 create table if not exists public.orders (
   id         bigint generated always as identity primary key,
@@ -425,6 +415,9 @@ create table if not exists public.subscriptions (
   active     boolean not null default true,
   created_at timestamptz not null default now()
 );
+-- 상세 주소를 따로 저장 (기존 구독은 주소 칸에 합쳐진 채로 남음)
+alter table public.subscriptions add column if not exists addr2 text default '' check (char_length(addr2) <= 100);
+
 
 -- 구독 기간(3, 6, 12개월)과 화분 포함 여부 (예전 버전에서 업데이트할 때 칸 추가)
 alter table public.subscriptions add column if not exists term int not null default 3;
@@ -478,6 +471,7 @@ end $$;
 -- 회원은 구독의 금액, 시작일 등을 임의로 고칠 수 없음 (해지만 가능)
 create or replace function public.guard_sub() returns trigger
 language plpgsql as $$
+declare nd date;
 begin
   if not public.is_admin() then
     if tg_op = 'INSERT' then
@@ -495,6 +489,14 @@ begin
       new.start := old.start; new.paid_m := old.paid_m; new.price := old.price;
       new.cyc := old.cyc; new.nut := old.nut; new.can := old.can; new.first := old.first;
       new.term := old.term; new.pot := old.pot;
+      -- 배송지는 배송 준비(다음 배송 2일 전)가 시작되기 전까지만 바꿀 수 있음
+      if (new.addr, coalesce(new.addr2, ''), new.name, new.phone, coalesce(new.memo, '')) is distinct from (old.addr, coalesce(old.addr2, ''), old.name, old.phone, coalesce(old.memo, '')) then
+        nd := old.first;
+        while nd < public.kst_today() loop nd := (nd + make_interval(months => old.cyc))::date; end loop;
+        if public.kst_today() >= nd - 2 then
+          raise exception '배송 준비 중이라 지금은 배송지를 바꿀 수 없어요. 배송이 끝나면 다시 바꿀 수 있어요.';
+        end if;
+      end if;
     end if;
   end if;
   return new;
@@ -627,15 +629,38 @@ create trigger on_comment after insert on public.comments
   for each row execute function public.on_comment();
 
 -- 조회수 +1 (누구나)
+-- 조회수: 같은 회원이 같은 글을 10분 안에 여러 번 열어도 1번만 셈
+drop table if exists public.post_views;
+create table public.post_views (
+  post_id bigint references public.posts(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade,
+  last_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+alter table public.post_views enable row level security;
+drop function if exists public.view_post(bigint);
 create or replace function public.view_post(pid bigint) returns void
-language sql security definer set search_path = public as $$
-  update public.posts set views = views + 1 where id = pid and not hidden
-$$;
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then return; end if;
+  insert into public.post_views (post_id, user_id, last_at) values (pid, auth.uid(), now())
+  on conflict (post_id, user_id) do update set last_at = now()
+    where public.post_views.last_at < now() - interval '10 minutes';
+  get diagnostics n = row_count;
+  if n > 0 then
+    perform set_config('pobi.bypass', 'on', true);  -- 글 수정 방지 장치가 조회수를 되돌리지 않게
+    update public.posts set views = views + 1 where id = pid and not hidden;
+    perform set_config('pobi.bypass', '', true);
+  end if;
+end $$;
 
 -- 좋아요 수를 포함한 글 목록 (숨김 글 제외, 관리자는 전부)
+-- likes_base: 예전 사이트에서 옮겨 온 글의 좋아요 수 (계정 없이 옮긴 몫)
+alter table public.posts add column if not exists likes_base int not null default 0;
 create or replace view public.post_feed with (security_invoker = true) as
   select p.id, p.user_id, p.nick, p.topic, p.text, p.img, p.views, p.is_example, p.hidden, p.created_at,
-         (select count(*) from public.post_likes l where l.post_id = p.id)::int as likes
+         ((select count(*) from public.post_likes l where l.post_id = p.id) + p.likes_base)::int as likes
   from public.posts p;
 
 -- 작성자 등급 뱃지 (닉네임 옆 아이콘): 테마와 등급 번호만 공개 (1=알 ... 5=여왕벌)
@@ -828,8 +853,10 @@ create policy "신고 처리"    on public.reports for update using (public.is_a
 -- 함수 실행 권한
 grant execute on function public.buy(text), public.sub_tick(), public.delete_me(), public.my_quests(), public.water_auto(),
   public.admin_users(), public.admin_adjust(uuid,int,text), public.admin_stats() to authenticated;
+revoke execute on function public.view_post(bigint) from public, anon;
 grant execute on function public.view_post(bigint), public.public_pots(), public.is_admin(),
   public.balance(uuid), public.kst_today() to anon, authenticated;
+revoke execute on function public.view_post(bigint) from anon;
 revoke select on public.post_feed from anon;
 grant select on public.post_feed to authenticated;
 
